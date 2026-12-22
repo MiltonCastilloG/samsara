@@ -1,0 +1,3 @@
+{
+  "run_cmd": "claude -p \"$PROMPT\" --model claude-sonnet-5-5 --effort medium --setting-sources project --strict-mcp-config --dangerously-skip-permissions --output-format stream-json --verbose --forward-subagent-text"
+}

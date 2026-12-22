@@ -58,7 +58,7 @@ Keep guardrails **disaster-only**:
 
 ## Explicit Non-Goals (v1)
 
-- No hidden unit-test probes or regex mutation (`breaks.py`).
+- No broad hidden probe suites or regex mutation (`breaks.py`). A case may have one small known-bugs test file, run as an ordinary check.
 - No manual interactive mode, prompt copy-pasting, or `wait` mtime polling.
 - No cross-host or multi-sample blind judging.
 - No E2E Playwright/API verification harness yet.

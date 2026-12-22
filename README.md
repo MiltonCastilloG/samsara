@@ -4,7 +4,7 @@ A small command-line tool for testing agentic workflows. It answers: *"I changed
 
 It runs a coding agent on a fixed task, runs the repo's checks, has an LLM judge review the result, and writes one short report. You make the decision.
 
-> **Status:** planned, not built yet. This describes v1. See the [design](docs/SAMSARA_DESIGN.md), the [implementation plan](docs/SAMSARA_IMPLEMENTATION.md) and [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md).
+> **Status:** v1, kept small on purpose. It does less than the [design](docs/SAMSARA_DESIGN.md) and [implementation plan](docs/SAMSARA_IMPLEMENTATION.md) describe: no version hashes, no records of failed runs, no per-agent numbers, no `--keep-clone` and no tests. A run that fails stops with an error and leaves its clone in `samsara-clones`. See also [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md).
 
 ## Dependencies
 
@@ -24,34 +24,28 @@ Depending on what you test:
 | Node.js and pnpm | Installing and checking the sample app in the first case |
 | Shinobu 3.0 | The `shinobu` arm only. Expected at `shinobu-3.0`, beside this repo |
 
-To work on Samsara:
-
-| Dependency | Used for |
-|---|---|
-| pytest | The tests. On Fedora: `sudo dnf install python3-pytest` |
-
 ## Setup
 
-Tell Samsara where the sample app's repo is, as a local path or URL:
+Tell Samsara where the sample app's repo is, as an absolute local path or URL:
 
 ```bash
-export SAMPLE_APP=<path or URL of the sample app>
+export SAMPLE_APP=<absolute path or URL of the sample app>
 ```
 
 ## Usage
 
 ```bash
-python3 samsara.py run patient-list-sort direct
+python3 src/samsara.py run patient-list-sort direct
 ```
 
 ```bash
-python3 samsara.py list
+python3 src/samsara.py list
+```
+
+After changing the code judge's rubric or model, compare its scores with your own on old results (needs `shinobu-test-runs` beside this repo):
+
+```bash
+python3 src/golden.py
 ```
 
 Reports are saved in `samsara-runs`, beside this repo. The agent runs with its permission prompts turned off and is not sandboxed, so only run cases and arms you trust.
-
-## Tests
-
-```bash
-python3 -m pytest
-```

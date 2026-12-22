@@ -1,0 +1,7 @@
+{
+  "repo": "$SAMPLE_APP",
+  "base_commit": "9e7f6d98e894413009890e199e924592edd44927",
+  "setup": "pnpm install --frozen-lockfile",
+  "checks": ["pnpm test:all || pnpm test:all", "pnpm check", "pnpm typecheck"],
+  "judge_notes": "Default order is last session received, most recent first."
+}
