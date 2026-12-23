@@ -23,6 +23,7 @@ samsara/
 │   └── patient-list-sort/       # One folder per case
 │       ├── case.json            # Case settings
 │       └── task.md              # Task prompt, sent to the agent as is
+├── private-cases/               # Same layout, ignored by git
 ├── arms/
 │   ├── direct.json
 │   └── shinobu.json
@@ -97,7 +98,7 @@ One small test file for bugs seen in earlier runs. The case's last check copies 
 }
 ```
 
-- `setup` and `version_cmd` are optional. All commands run in the clone through the shell; Samsara sets `$PROMPT` to the contents of `cases/<name>/task.md` and `$WORKSPACE` to the parent folder of this repo.
+- `setup` and `version_cmd` are optional. All commands run in the clone through the shell; Samsara sets `$PROMPT` to the contents of the case's `task.md` and `$WORKSPACE` to the parent folder of this repo.
 - `--setting-sources project` leaves your personal Claude settings and skills out of the run.
 - `version_cmd` hashes the skill files instead of using the `shinobu-3.0` commit, because the hash also catches edits you have not committed. On 2026-12-22 the 3.0 skills were still uncommitted there, so the commit would have pointed at 2.0.
 - To test another variant, copy the file and change the path (e.g. `shinobu-a.json`).

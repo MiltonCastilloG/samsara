@@ -48,4 +48,6 @@ After changing the code judge's rubric or model, compare its scores with your ow
 python3 src/golden.py
 ```
 
+Each case is a folder with a `case.json` and a `task.md`. Public ones go in `cases/`. Put private ones in `private-cases/`, which git ignores, so back it up yourself. Both run the same way, by name; if a name is in both, the private one is used.
+
 Reports are saved in `samsara-runs`, beside this repo. The agent runs with its permission prompts turned off and is not sandboxed, so only run cases and arms you trust.
