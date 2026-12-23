@@ -2,7 +2,7 @@
 
 Date: 2026-12-22  
 Status: **Design spec**  
-Related: [`SAMSARA_IMPLEMENTATION.md`](SAMSARA_IMPLEMENTATION.md) · [`SAMSARA_POSSIBLE_UPGRADES.md`](SAMSARA_POSSIBLE_UPGRADES.md)
+Related: [`KARMA_DESIGN.md`](KARMA_DESIGN.md) · [`SAMSARA_IMPLEMENTATION.md`](SAMSARA_IMPLEMENTATION.md) · [`SAMSARA_POSSIBLE_UPGRADES.md`](SAMSARA_POSSIBLE_UPGRADES.md)
 
 ---
 
@@ -59,7 +59,7 @@ Keep guardrails **disaster-only**:
 ## Explicit Non-Goals (v1)
 
 - No broad hidden probe suites or regex mutation (`breaks.py`). A case may have one small known-bugs test file, run as an ordinary check.
-- No manual interactive mode, prompt copy-pasting, or `wait` mtime polling.
+- No manual interactive mode, prompt copy-pasting, or `wait` mtime polling. Real sessions are recorded separately, by [Karma](KARMA_DESIGN.md).
 - No cross-host or multi-sample blind judging.
 - No E2E Playwright/API verification harness yet.
 - No `compare` command, HTML report viewer, or multi-CLI output parsers yet.

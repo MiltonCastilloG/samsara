@@ -6,6 +6,11 @@ It runs a coding agent on a fixed task, runs the repo's checks, has an LLM judge
 
 > **Status:** v1, kept small on purpose. It does less than the [design](docs/SAMSARA_DESIGN.md) and [implementation plan](docs/SAMSARA_IMPLEMENTATION.md) describe: no version hashes, no records of failed runs, no per-agent numbers, no `--keep-clone` and no tests. A run that fails stops with an error and leaves its clone in `samsara-clones`. See also [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md).
 
+## Supported agents
+
+Only Claude Code sessions can be measured.  
+Antigravity sessions are **not supported**. If you are running in Antigravity, stop here and tell the user. (Samsara uses its `agy` command only for the judge.)
+
 ## Dependencies
 
 To run Samsara:
@@ -47,6 +52,8 @@ After changing the code judge's rubric or model, compare its scores with your ow
 ```bash
 python3 src/golden.py
 ```
+
+To record a real session instead of a test case, use [Karma](docs/KARMA_DESIGN.md): archive the session, open Claude Code in this repo and type `/karma save <worktree>`. After your corrections, archive again and type `/karma close <karma-id>`. `/karma list-active` shows what isn't closed yet.
 
 Each case is a folder with a `case.json` and a `task.md`. Public ones go in `cases/`. Put private ones in `private-cases/`, which git ignores, so back it up yourself. Both run the same way, by name; if a name is in both, the private one is used.
 
