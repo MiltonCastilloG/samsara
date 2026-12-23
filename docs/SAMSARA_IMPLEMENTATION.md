@@ -20,8 +20,9 @@ samsara/
 ├── golden.json                  # Your scores for old results
 ├── docs/                        # Design, this plan, possible upgrades
 ├── cases/
-│   ├── patient-list-sort.json   # Case settings
-│   └── patient-list-sort.md     # Task prompt, sent to the agent as is
+│   └── patient-list-sort/       # One folder per case
+│       ├── case.json            # Case settings
+│       └── task.md              # Task prompt, sent to the agent as is
 ├── arms/
 │   ├── direct.json
 │   └── shinobu.json
@@ -53,7 +54,7 @@ In the parent folder, beside this repo, created on demand:
 
 ## 2. Data Shapes
 
-### `cases/<name>.json`
+### `cases/<name>/case.json`
 
 ```json
 {
@@ -65,9 +66,9 @@ In the parent folder, beside this repo, created on demand:
 }
 ```
 
-`setup` and `judge_notes` are optional. `repo` is a local path or URL. Environment variables in it are expanded, so the target's location stays out of this public repo: set `SAMPLE_APP` in your shell. Samsara stops with a clear error if a variable is not set. The test command runs again on failure because SQLite sometimes fails on the first run in a fresh clone.
+`setup`, `checks` and `judge_notes` are optional. `repo` is a local path or URL. Environment variables in it are expanded, so the target's location stays out of this public repo: set `SAMPLE_APP` in your shell. Samsara stops with a clear error if a variable is not set. The test command runs again on failure because SQLite sometimes fails on the first run in a fresh clone.
 
-### `cases/<name>.test.tsx` (optional): known bugs
+### `cases/<name>/known-bugs.test.tsx` (optional): known bugs
 
 One small test file for bugs seen in earlier runs. The case's last check copies it into the clone after the agent finishes, so the agent never gets it.
 
@@ -96,7 +97,7 @@ One small test file for bugs seen in earlier runs. The case's last check copies 
 }
 ```
 
-- `setup` and `version_cmd` are optional. All commands run in the clone through the shell; Samsara sets `$PROMPT` to the contents of `cases/<name>.md` and `$WORKSPACE` to the parent folder of this repo.
+- `setup` and `version_cmd` are optional. All commands run in the clone through the shell; Samsara sets `$PROMPT` to the contents of `cases/<name>/task.md` and `$WORKSPACE` to the parent folder of this repo.
 - `--setting-sources project` leaves your personal Claude settings and skills out of the run.
 - `version_cmd` hashes the skill files instead of using the `shinobu-3.0` commit, because the hash also catches edits you have not committed. On 2026-12-22 the 3.0 skills were still uncommitted there, so the commit would have pointed at 2.0.
 - To test another variant, copy the file and change the path (e.g. `shinobu-a.json`).
@@ -143,7 +144,7 @@ One small test file for bugs seen in earlier runs. The case's last check copies 
 
 The numbers above are placeholders. `judge.code` or `judge.process` is `null` if that call fails; the rest is still written.
 
-- `case_file` hashes `cases/<name>.json` and `.md` together; `arm_file` hashes `arms/<name>.json`. `judge` hashes both rubrics together. They catch prompt, model and command edits that are not committed yet. `arm` is the output of `version_cmd`.
+- `case_file` hashes `case.json` and `task.md` together; `arm_file` hashes `arms/<name>.json`. `judge` hashes both rubrics together. They catch prompt, model and command edits that are not committed yet. `arm` is the output of `version_cmd`.
 - `status` is `ok` or `failed`. A failed run has `error` set to the step and message, keeps every value known by then, and has `null` for the rest.
 - **Rule for metrics:** if the stream or `git diff` already contains it, record it. Nothing here needs an extra model call. `stream.jsonl` is kept, so a metric added later can be computed for old runs too.
 - `agents` has one entry per subagent invocation, so a skill that ran twice shows up twice.
@@ -253,7 +254,7 @@ Short, in this order:
 One case only: **`patient-list-sort`** on a sample web app, the smallest task with past runs. Direct took 3.7 minutes and $0.64, with about 66 added lines of feature code across backend and UI.
 
 - `base_commit`: `9e7f6d98e894413009890e199e924592edd44927`
-- `cases/patient-list-sort.md`:
+- `cases/patient-list-sort/task.md`:
 
   > The patient list gets a switch between two orders: **by name** and **by last session received**. Default is last session received, most recent at the top. Patients are currently listed by `id`.
   >

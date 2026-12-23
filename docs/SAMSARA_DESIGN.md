@@ -29,7 +29,7 @@ It starts with Shinobu and Direct baselines, while structuring workflows as ligh
 
 - **Repo skeleton:**
   - `samsara.py` — single-entry CLI.
-  - `cases/<name>.json` — target repo URL/path, pinned `base_commit`, optional `setup` (e.g. `pnpm install`), repo `checks` (build/lint/typecheck/tests), and optional short `judge_notes`. The task prompt sits beside it in `cases/<name>.md`.
+  - `cases/<name>/case.json` — target repo URL/path, pinned `base_commit`, optional `setup` (e.g. `pnpm install`), optional repo `checks` (build/lint/typecheck/tests), and optional short `judge_notes`. The task prompt sits beside it in `task.md`.
   - `arms/<name>.json` — optional clone-local `setup` command (e.g. installing skills), optional `version_cmd` (to record exact workflow commit), and headless `run_cmd`.
   - `judge-code.md` and `judge-process.md` — tunable rubrics for the automated post-run review: code and test quality, and the sanity of the execution trace.
 - **End-to-end run (`run <case> <arm>`):**

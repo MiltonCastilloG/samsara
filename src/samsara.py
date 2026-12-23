@@ -92,8 +92,8 @@ def judge(rubric, *sections):
 
 
 def run(case_name, arm_name):
-    case = json.loads((ROOT / "cases" / f"{case_name}.json").read_text())
-    prompt = (ROOT / "cases" / f"{case_name}.md").read_text()
+    case = json.loads((ROOT / "cases" / case_name / "case.json").read_text())
+    prompt = (ROOT / "cases" / case_name / "task.md").read_text()
     arm = json.loads((ROOT / "arms" / f"{arm_name}.json").read_text())
     run_id = f"{case_name}--{arm_name}--{time.strftime('%Y%m%d-%H%M%S')}"
     # The clone path can show up in check output, which the code judge reads, so it leaves out the arm.
@@ -128,8 +128,9 @@ def run(case_name, arm_name):
     (out / "diff.patch").write_text(diff)
 
     print("Checking")
-    passed, checks = 0, ""
-    for cmd in case["checks"]:
+    commands = case.get("checks", [])
+    passed, checks = 0, "" if commands else "This case has no checks.\n"
+    for cmd in commands:
         done = sh(cmd, clone, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         passed += done.returncode == 0
         checks += f"$ {cmd}\nexit {done.returncode}\n"
@@ -145,7 +146,7 @@ def run(case_name, arm_name):
     numbers = {
         "seconds": seconds, **metrics,
         "diff": git(clone, "diff", "--cached", "--shortstat", start).strip(),
-        "checks": f"{passed}/{len(case['checks'])}",
+        "checks": f"{passed}/{len(commands)}",
         **code["scores"], **process["scores"],
     }
     (out / "run.json").write_text(json.dumps(numbers, indent=2))
@@ -160,8 +161,8 @@ def run(case_name, arm_name):
 
 
 def list_all():
-    for kind in ("cases", "arms"):
-        print(f"{kind}:", *sorted(p.stem for p in (ROOT / kind).glob("*.json")))
+    print("cases:", *sorted(p.parent.name for p in ROOT.glob("cases/*/case.json")))
+    print("arms:", *sorted(p.stem for p in ROOT.glob("arms/*.json")))
     for path in sorted(RUNS.glob("*/run.json"), key=lambda p: p.stat().st_mtime)[-10:]:
         print(f"\n{path.parent.name}\n  " + "  ".join(f"{k}={v}" for k, v in json.loads(path.read_text()).items()))
 

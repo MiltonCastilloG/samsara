@@ -32,7 +32,7 @@ Status: **Backlog / ideas** (intentionally excluded from v1 to keep [`SAMSARA_DE
 
 ## 6. Fast Real-Work Case Capture
 
-- Helper to turn a real commit from one of your repos into a `cases/<name>.json` entry in a couple of minutes (pinning parent commit, repo checks, and your original prompt).
+- Helper to turn a real commit from one of your repos into a `cases/<name>/` folder in a couple of minutes (pinning parent commit, repo checks, and your original prompt).
 
 ## 7. Extra Guardrails & Repeats
 
