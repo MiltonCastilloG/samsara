@@ -98,7 +98,7 @@ def run(case_name, arm_name):
     case = json.loads((folder / "case.json").read_text())
     prompt = (folder / "task.md").read_text()
     arm = json.loads((ROOT / "arms" / f"{arm_name}.json").read_text())
-    run_id = f"{case_name}--{arm_name}--{time.strftime('%Y%m%d-%H%M%S')}"
+    run_id = f"{case_name}/{arm_name}--{time.strftime('%Y%m%d-%H%M%S')}"
     # The clone path can show up in check output, which the code judge reads, so it leaves out the arm.
     out, clone = RUNS / run_id, CLONES / run_id.split("--")[-1]
     out.mkdir(parents=True)
@@ -167,8 +167,8 @@ def list_all():
     for kind in ("cases", "private-cases"):
         print(f"{kind}:", *sorted(p.parent.name for p in ROOT.glob(f"{kind}/*/case.json")))
     print("arms:", *sorted(p.stem for p in ROOT.glob("arms/*.json")))
-    for path in sorted(RUNS.glob("*/run.json"), key=lambda p: p.stat().st_mtime)[-10:]:
-        print(f"\n{path.parent.name}\n  " + "  ".join(f"{k}={v}" for k, v in json.loads(path.read_text()).items()))
+    for path in sorted(RUNS.glob("*/*/run.json"), key=lambda p: p.stat().st_mtime)[-10:]:
+        print(f"\n{path.parent.relative_to(RUNS)}\n  " + "  ".join(f"{k}={v}" for k, v in json.loads(path.read_text()).items()))
 
 
 if __name__ == "__main__":

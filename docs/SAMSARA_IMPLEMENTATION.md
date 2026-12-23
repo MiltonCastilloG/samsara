@@ -35,7 +35,7 @@ samsara/
 In the parent folder, beside this repo, created on demand:
 
 ```text
-../samsara-clones/<run-id>/   # Throwaway clone, deleted after the run
+../samsara-clones/<time>/     # Throwaway clone, deleted after the run
 ../samsara-runs/<run-id>/     # Kept
 ├── report.md                    # The only file you normally read
 ├── run.json                     # The same data for scripts
@@ -47,7 +47,7 @@ In the parent folder, beside this repo, created on demand:
 └── stream.jsonl                 # Raw CLI output
 ```
 
-`<run-id>` is `<case>--<arm>--<YYYYMMDD-HHMMSS>`.
+`<run-id>` is `<case>/<arm>--<YYYYMMDD-HHMMSS>`, so runs of the same case sit together.
 
 **Prerequisites:** `claude` signed in for shell use (`claude auth login`; the desktop app's sign-in does not carry over) and `agy` signed in.
 
@@ -107,7 +107,7 @@ One small test file for bugs seen in earlier runs. The case's last check copies 
 
 ```json
 {
-  "id": "patient-list-sort--shinobu--20261222-150000",
+  "id": "patient-list-sort/shinobu--20261222-150000",
   "case": "patient-list-sort",
   "arm": "shinobu",
   "status": "ok",
