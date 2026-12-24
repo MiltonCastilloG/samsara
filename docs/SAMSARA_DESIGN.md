@@ -38,7 +38,7 @@ It starts with Shinobu and Direct baselines, while structuring workflows as ligh
   3. Invokes the arm headlessly, capturing wall-clock time and raw CLI stream output.
   4. Captures `git diff`, then runs the case's repo `checks`.
   5. Extracts every metric the CLI output already carries (cost, time, tokens, turns, subagent invocations, tool calls and errors, skills used, file reads) and a readable execution trace (steps, subagents, tool calls, visible text) from the CLI output.
-  6. Runs two separate post-run LLM judge calls (Gemini 4 Neon through `agy -p`, so they use no Claude quota). The code judge gets the diff and never the trace or arm name, so it isn't told which workflow it is scoring. The process judge gets the trace.
+  6. Runs two separate post-run LLM judge calls (Claude Opus 5.6 through `claude -p` by default, or Gemini 4 Neon through `agy -p` with `--judge-model neon`, which uses no Claude quota). The code judge gets the diff and never the trace or arm name, so it isn't told which workflow it is scoring. The process judge gets the trace.
   7. Writes `run.json` and a compact `report.md` (archiving raw diff and trace beside them) and removes the throwaway clone (unless `--keep-clone` is passed).
 - **Discovery (`list`):** Lists cases, arms, and recent runs with their numbers, one row per run. `report.md` shows the same rows for its case. No verdict or winner is computed.
 
@@ -58,7 +58,7 @@ Keep guardrails **disaster-only**:
 
 ## Explicit Non-Goals (v1)
 
-- No broad hidden probe suites or regex mutation (`breaks.py`). A case may have one small known-bugs test file, run as an ordinary check.
+- No separate probe harness or regex mutation (`breaks.py`). A case may have one hidden test script, run as an ordinary check. It uses only what the spec fixes or what existed before the task.
 - No manual interactive mode, prompt copy-pasting, or `wait` mtime polling. Real sessions are recorded separately, by [Karma](KARMA_DESIGN.md).
 - No cross-host or multi-sample blind judging.
 - No E2E Playwright/API verification harness yet.

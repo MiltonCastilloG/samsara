@@ -1,20 +1,24 @@
 """Test the code judge: score results you have already scored, and compare."""
-import json
+import argparse, json
 from concurrent.futures import ThreadPoolExecutor
 
-from samsara import ROOT, judge
+from samsara import ROOT, add_judge_flag, judge_code
 
-DIFFS = ROOT.parent / "shinobu-test-runs"
+# One folder per scored result, holding what `run` gives the judge: task.md, checks.md and diff.patch.
+GOLDEN = ROOT / "private-cases" / "golden"
 
 
 def score(entry):
-    task, diff = ((DIFFS / entry[key]).read_text() for key in ("task", "diff"))
+    task, checks, diff = ((GOLDEN / entry["id"] / name).read_text() for name in ("task.md", "checks.md", "diff.patch"))
     try:
-        return judge("judge-code.md", f"# Task\n\n{task}", f"# Diff\n\n{diff}")
+        return judge_code(args.judge_model, task, "", checks, diff)
     except Exception as error:
         return {"scores": {}, "failed": [], "findings": [f"JUDGE CALL FAILED: {error}"[:200]]}
 
 
+parser = argparse.ArgumentParser(description=__doc__)
+add_judge_flag(parser)
+args = parser.parse_args()
 entries = json.loads((ROOT / "golden.json").read_text())
 gaps = {}
 with ThreadPoolExecutor(4) as pool:

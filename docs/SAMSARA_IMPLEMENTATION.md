@@ -42,14 +42,12 @@ In the parent folder, beside this repo, created on demand:
 ├── diff.patch                   # What the agent changed
 ├── trace.md                     # What the agent did, one line per step
 ├── checks.log                   # Full output of the checks
-├── judge-code-input.md          # Exactly what the code judge read
-├── judge-process-input.md       # Exactly what the process judge read
 └── stream.jsonl                 # Raw CLI output
 ```
 
 `<run-id>` is `<case>/<arm>--<YYYYMMDD-HHMMSS>`, so runs of the same case sit together.
 
-**Prerequisites:** `claude` signed in for shell use (`claude auth login`; the desktop app's sign-in does not carry over) and `agy` signed in.
+**Prerequisites:** `claude` signed in for shell use (`claude auth login`; the desktop app's sign-in does not carry over). It runs the agent and, by default, the judges. `--judge-model neon` also needs `agy` signed in.
 
 ---
 
@@ -158,7 +156,7 @@ The numbers above are placeholders. `judge.code` or `judge.process` is `null` if
 
 | Command | Behavior |
 |---|---|
-| `run <case> <arm> [--keep-clone]` | Runs the steps below, then prints the path of `report.md`. |
+| `run <case> <arm> [--keep-clone] [--judge-model opus\|neon]` | Runs the steps below, then prints the path of `report.md`. The judge is Opus by default. |
 | `list` | Prints case names, arm names, and the last 10 runs, one row each: status, arm, version, checks, cost, time, subagents, tool calls, judge scores. |
 
 ### `run`, step by step (one function each)
@@ -169,7 +167,7 @@ The numbers above are placeholders. `judge.code` or `judge.process` is `null` if
 4. **Diff:** `git add -A`, then `git diff --cached -W <start point>`. This captures the work whether or not the agent committed it. `-W` includes the whole of each changed function, because the code judge misses bugs in code it cannot see.
 5. **Check:** run each check; save its exit code and output.
 6. **Extract:** take cost, time, turns and tokens from the stream's last `result` line; count agents, tool calls, errors, skills and reads from its `assistant` and `user` lines, grouped by `parent_tool_use_id`; write `trace.md`.
-7. **Judge:** write both input files, make the two judge calls at the same time, read each one's `structured_output`.
+7. **Judge:** make the two judge calls, one after the other, and read each one's `structured_output`.
 8. **Report:** write `run.json` and `report.md`, then delete the clone.
 
 If a setup command fails, or the arm's `result` line is missing or has `is_error: true` (e.g. not signed in), Samsara prints the error, skips to step 8 to write a minimal `run.json` and `report.md` with `status: failed`, deletes the clone and exits `1`. Any `stream.jsonl` output is kept. Failed checks are data, not errors.
@@ -197,14 +195,19 @@ One line per event, in order. Subagent lines are indented and carry the subagent
 
 ## 5. Judge
 
-**Calls:** two separate Gemini 4 Neon calls, one for the code and one for the process. Each runs in its own temporary folder holding only its `judge-input.md`, so it has nothing to search for. The folder name must not contain the run id, because that names the arm. Samsara then keeps each input in the run folder.
+**Calls:** two separate calls, one for the code and one for the process. `--judge-model` picks the model for both: `opus` (Claude Opus 5.6, the default, uses Claude quota) or `neon` (Gemini 4 Neon, through `agy`). Each call runs in its own temporary folder holding nothing but its input. The folder name must not contain the run id, because that names the arm.
 
-It is a file rather than a direct message because long input gets cut. One command-line argument is limited to 128 KB on Linux, and `agy`'s message input (`--input-format stream-json`) silently dropped 48 KB of a 240 KB test on 2026-12-22 while still reporting success. The same day, an 83 KB direct message and a 237 KB file both came through with markers at the start, middle and end found.
+One command-line argument is limited to 128 KB on Linux, so the input goes another way. Opus gets it through stdin and has no tools, because it read a file in pages. Neon gets it as a file, because `agy`'s message input (`--input-format stream-json`) silently dropped 48 KB of a 240 KB test on 2026-12-22 while still reporting success.
 
 ```text
+claude -p --model claude-opus-5-6 --effort medium --tools "" --setting-sources project --strict-mcp-config
+    --dangerously-skip-permissions --output-format json --json-schema <schema of the verdict> < <input>
+
 agy -p "Read all of judge-input.md in this folder and do what it says." --add-dir <temporary folder>
-    --model gemini-4-neon-medium --output-format json --json-schema <schema of "judge.code" or "judge.process">
+    --model gemini-4-neon-medium --output-format json --json-schema <schema of the verdict>
 ```
+
+`run.json` records the judge model and a hash of each rubric, because scores from different judges or rubrics can't be compared.
 
 | Judge | Input, in order |
 |---|---|
@@ -226,7 +229,7 @@ Check results include the last 50 lines of any failed check. The code judge neve
 3. **Rules:** quote the line behind every finding; longer is not better; count each defect once; never guess about code you cannot see.
 4. **Output:** `findings`, then `scores` (so they follow from the findings), and a `summary` of at most three sentences. No overall score and no winner.
 
-**Testing the judge:** `golden.json` lists eight old results with the scores you gave them (cases 1 to 3). After changing `judge-code.md` or the judge model, run `python3 src/golden.py`: it makes one judge call per result and shows your score next to the judge's, with the average distance. Compare that distance with the one before the change. The diffs stay in `shinobu-test-runs`, beside this repo.
+**Testing the judge:** `golden.json` lists eight old results with the scores you gave them (cases 1 to 3). After changing `judge-code.md` or the judge model, run `python3 src/golden.py` (add `--judge-model neon` to test Neon): it makes one judge call per result and shows your score next to the judge's, with the average distance. Compare that distance with the one before the change. The task, check results and diff of each result are in `private-cases/golden/<id>/`, which git ignores. Only the code judge is tested this way.
 
 ---
 

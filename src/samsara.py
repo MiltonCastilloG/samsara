@@ -1,11 +1,15 @@
 """Run a coding agent on a fixed task, check and judge the result, write a short report."""
-import json, os, shutil, subprocess, sys, tempfile, time
+import argparse, hashlib, json, os, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
+from string import Template
 
 SRC = Path(__file__).resolve().parent
 ROOT = SRC.parent
 RUNS = ROOT.parent / "samsara-runs"
 CLONES = ROOT.parent / "samsara-clones"
+
+# Scores from different judges or rubrics can't be compared, so every run records both.
+JUDGES = {"opus": "claude-opus-5-6", "neon": "gemini-4-neon-medium"}  # the first is the default
 
 # Yes/no checks the judge answers. A score is 1 plus a point for each yes.
 CHECKS = {"judge-code.md": {
@@ -64,7 +68,19 @@ def read_stream(path):
     return metrics, "\n".join(trace)
 
 
-def judge(rubric, *sections):
+def run_checks(commands, clone, env):
+    """Return (how many passed, a text with each command's result)."""
+    passed, text = 0, "" if commands else "This case has no checks.\n"
+    for cmd in commands:
+        done = sh(cmd, clone, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        passed += done.returncode == 0
+        text += f"$ {cmd}\nexit {done.returncode}\n"
+        if done.returncode:
+            text += "\n".join(done.stdout.splitlines()[-50:]) + "\n"
+    return passed, text
+
+
+def judge(model, rubric, *sections):
     checks = CHECKS.get(rubric, {})
     schema = fields({  # Findings come first so the scores follow from them.
         "findings": {"type": "array", "items": {"type": "string"}},
@@ -73,15 +89,18 @@ def judge(rubric, *sections):
         "scores": {"type": "object", "additionalProperties": {"type": "integer"}},
         "summary": {"type": "string"},
     })
+    text = "\n\n".join([(SRC / rubric).read_text(), *sections])
     # A folder of its own, so the judge sees only its input and never the arm name.
     with tempfile.TemporaryDirectory() as tmp:
-        text = "\n\n".join([(SRC / rubric).read_text(), *sections])
-        Path(tmp, "judge-input.md").write_text(text)
-        out = subprocess.run(
-            ["agy", "-p", "Read all of judge-input.md in this folder and do what it says.",
-             "--add-dir", tmp, "--model", "gemini-4-neon-medium",
-             "--output-format", "json", "--json-schema", json.dumps(schema)],
-            cwd=tmp, text=True, check=True, stdout=subprocess.PIPE).stdout
+        if model == "neon":  # Through a file: agy silently cuts long messages.
+            Path(tmp, "judge-input.md").write_text(text)
+            text = None
+            cmd = ["agy", "-p", "Read all of judge-input.md in this folder and do what it says.", "--add-dir", tmp]
+        else:
+            cmd = ["claude", "-p", "--effort", "medium", "--tools", "", "--setting-sources", "project",
+                   "--strict-mcp-config", "--dangerously-skip-permissions"]
+        cmd += ["--model", JUDGES[model], "--output-format", "json", "--json-schema", json.dumps(schema)]
+        out = subprocess.run(cmd, cwd=tmp, text=True, check=True, input=text, stdout=subprocess.PIPE).stdout
     verdict = json.loads(out)["structured_output"]
     verdict["failed"] = []
     for score in checks:
@@ -91,7 +110,12 @@ def judge(rubric, *sections):
     return verdict
 
 
-def run(case_name, arm_name):
+def judge_code(model, task, notes, checks, diff):
+    return judge(model, "judge-code.md", f"# Task\n\n{task}", f"# Notes\n\n{notes}",
+                 f"# Check results\n\n{checks}", f"# Diff\n\n{diff}")
+
+
+def run(case_name, arm_name, judge_model):
     folder = ROOT / "private-cases" / case_name
     if not folder.exists():
         folder = ROOT / "cases" / case_name
@@ -109,7 +133,7 @@ def run(case_name, arm_name):
     print("Setting up", clone)
     git(clone, "init", "-q")
     # Fetch only the base commit: a full clone would contain the finished solution.
-    git(clone, "fetch", "-q", os.path.expandvars(case["repo"]), case["base_commit"])
+    git(clone, "fetch", "-q", Template(case["repo"]).safe_substitute(env), case["base_commit"])
     git(clone, "checkout", "-q", "--detach", "FETCH_HEAD")
     for step in (case, arm):
         sh(step.get("setup", "true"), clone, env=env, check=True)
@@ -120,7 +144,10 @@ def run(case_name, arm_name):
     print("Running", arm_name)
     began = time.time()
     with open(out / "stream.jsonl", "w") as stream:
-        sh(arm["run_cmd"], clone, env=env, stdin=subprocess.DEVNULL, stdout=stream)
+        code = sh(arm["run_cmd"], clone, env=env, stdin=subprocess.DEVNULL, stdout=stream).returncode
+    # The stream can't tell: it gets a success line each time the main session waits for a subagent.
+    if code:
+        sys.exit(f"Agent stopped with exit code {code} (see {out / 'stream.jsonl'})")
     seconds = round(time.time() - began)
     metrics, trace = read_stream(out / "stream.jsonl")
     (out / "trace.md").write_text(trace)
@@ -132,25 +159,22 @@ def run(case_name, arm_name):
 
     print("Checking")
     commands = case.get("checks", [])
-    passed, checks = 0, "" if commands else "This case has no checks.\n"
-    for cmd in commands:
-        done = sh(cmd, clone, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        passed += done.returncode == 0
-        checks += f"$ {cmd}\nexit {done.returncode}\n"
-        if done.returncode:
-            checks += "\n".join(done.stdout.splitlines()[-50:]) + "\n"
+    passed, checks = run_checks(commands, clone, env)
 
     print("Judging")
     task = f"# Task\n\n{prompt}"
     results = f"# Check results\n\n{checks}"
-    code = judge("judge-code.md", task, f"# Notes\n\n{case.get('judge_notes', '')}", results, f"# Diff\n\n{diff}")
-    process = judge("judge-process.md", task, results, f"# Trace\n\n{trace}")
+    code = judge_code(judge_model, prompt, case.get("judge_notes", ""), checks, diff)
+    process = judge(judge_model, "judge-process.md", task, results, f"# Trace\n\n{trace}")
 
     numbers = {
         "seconds": seconds, **metrics,
         "diff": git(clone, "diff", "--cached", "--shortstat", start).strip(),
         "checks": f"{passed}/{len(commands)}",
         **code["scores"], **process["scores"],
+        "judge": JUDGES[judge_model],
+        **{f"{name}_rubric": hashlib.sha256((SRC / f"judge-{name}.md").read_bytes()).hexdigest()[:12]
+           for name in ("code", "process")},
     }
     (out / "run.json").write_text(json.dumps(numbers, indent=2))
     report = [f"# {run_id}", "", *(f"- {k}: {v}" for k, v in numbers.items())]
@@ -171,11 +195,20 @@ def list_all():
         print(f"\n{path.parent.relative_to(RUNS)}\n  " + "  ".join(f"{k}={v}" for k, v in json.loads(path.read_text()).items()))
 
 
+def add_judge_flag(parser):
+    parser.add_argument("--judge-model", choices=JUDGES, default=next(iter(JUDGES)), help="default: %(default)s")
+
+
 if __name__ == "__main__":
-    match sys.argv[1:]:
-        case ["run", case_name, arm_name]:
-            run(case_name, arm_name)
-        case ["list"]:
-            list_all()
-        case _:
-            sys.exit("usage: samsara.py run <case> <arm> | list")
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    run_parser = commands.add_parser("run", help="run an arm on a case")
+    run_parser.add_argument("case")
+    run_parser.add_argument("arm")
+    add_judge_flag(run_parser)
+    commands.add_parser("list", help="show cases, arms and recent runs")
+    args = parser.parse_args()
+    if args.command == "run":
+        run(args.case, args.arm, args.judge_model)
+    else:
+        list_all()

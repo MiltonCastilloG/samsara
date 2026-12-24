@@ -4,12 +4,12 @@ A small command-line tool for testing agentic workflows. It answers: *"I changed
 
 It runs a coding agent on a fixed task, runs the repo's checks, has an LLM judge review the result, and writes one short report. You make the decision.
 
-> **Status:** v1, kept small on purpose. It does less than the [design](docs/SAMSARA_DESIGN.md) and [implementation plan](docs/SAMSARA_IMPLEMENTATION.md) describe: no version hashes, no records of failed runs, no per-agent numbers, no `--keep-clone` and no tests. A run that fails stops with an error and leaves its clone in `samsara-clones`. See also [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md).
+> **Status:** v1, kept small on purpose. It does less than the [design](docs/SAMSARA_DESIGN.md) and [implementation plan](docs/SAMSARA_IMPLEMENTATION.md) describe: no version hashes except the judge rubrics', no records of failed runs, no per-agent numbers, no `--keep-clone` and no tests. A run that fails stops with an error and leaves its clone in `samsara-clones`. See also [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md).
 
 ## Supported agents
 
 Only Claude Code sessions can be measured.  
-Antigravity sessions are **not supported**. If you are running in Antigravity, stop here and tell the user. (Samsara uses its `agy` command only for the judge.)
+Antigravity sessions are **not supported**. If you are running in Antigravity, stop here and tell the user. (Samsara uses its `agy` command only for the Neon judge.)
 
 ## Dependencies
 
@@ -19,8 +19,8 @@ To run Samsara:
 |---|---|
 | Python 3.11+ | Samsara itself; standard library only, nothing to `pip install` |
 | Git | Cloning the target repo and capturing the diff |
-| [Claude Code](https://code.claude.com) (`claude`) | Running the agent. Sign in from a terminal with `claude auth login` |
-| Antigravity CLI (`agy`) | The two judge calls, on Gemini. Sign in with `agy login` |
+| [Claude Code](https://code.claude.com) (`claude`) | Running the agent and the two judge calls, which use Opus by default. Sign in from a terminal with `claude auth login` |
+| Antigravity CLI (`agy`) | Only for `--judge-model neon`. Sign in with `agy login` |
 
 Depending on what you test:
 
@@ -47,7 +47,15 @@ python3 src/samsara.py run patient-list-sort direct
 python3 src/samsara.py list
 ```
 
-After changing the code judge's rubric or model, compare its scores with your own on old results (needs `shinobu-test-runs` beside this repo):
+Opus judges by default. To use Gemini 4 Neon instead, which uses no Claude quota:
+
+```bash
+python3 src/samsara.py run patient-list-sort direct --judge-model neon
+```
+
+Scores from different judges can't be compared. Each run records its judge.
+
+After changing the code judge's rubric or model, compare its scores with your own on old results (needs the saved results in `private-cases/golden/`). It takes `--judge-model` too:
 
 ```bash
 python3 src/golden.py

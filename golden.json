@@ -1,18 +1,10 @@
 [
-  {"id": "TR10 B", "diff": "tr10/judge/candidate_1.diff", "task": "judge-cal/set-2/task.md",
-   "human": {"fit": 4.75, "clarity": 5, "tests": 4.25}},
-  {"id": "TR11C2 B", "diff": "judge-cal/sev-1/candidate-1.diff", "task": "judge-cal/sev-1/task.md",
-   "human": {"correctness": 1.5, "fit": 4, "clarity": 4, "tests": 2.75}},
-  {"id": "C3T1 B", "diff": "c3t1/neon-judge/candidate-1.diff", "task": "judge-cal/set-3/task.md",
-   "human": {"fit": 4.75, "clarity": 5, "tests": 3}},
-  {"id": "TR11C3 B", "diff": "judge-cal/sev-2/candidate-1.diff", "task": "judge-cal/sev-2/task.md",
-   "human": {"correctness": 1.5, "fit": 4.75, "clarity": 5, "tests": 3}},
-  {"id": "C2T3 B", "diff": "c2t3-b.diff", "task": "c2t3/judge/task.md",
-   "human": {"fit": 4, "clarity": 3.8, "tests": 3.5}},
-  {"id": "C2T4 B", "diff": "c2t4-b.diff", "task": "c2t4/judge/task.md",
-   "human": {"fit": 4.5, "clarity": 4.5, "tests": 4.4}},
-  {"id": "C3T3 B", "diff": "c3t3-b.diff", "task": "c3t3/judge-b/task.md",
-   "human": {"fit": 4.5, "clarity": 4.5, "tests": 4.4}},
-  {"id": "C3T3 Direct", "diff": "c3t3-direct.diff", "task": "c3t3/judge-direct/task.md",
-   "human": {"fit": 3, "clarity": 3, "tests": 2}}
+  {"id": "TR10 B", "human": {"fit": 4.75, "clarity": 5, "tests": 4.25}},
+  {"id": "TR11C2 B", "human": {"correctness": 1.5, "fit": 4, "clarity": 4, "tests": 2.75}},
+  {"id": "C3T1 B", "human": {"fit": 4.75, "clarity": 5, "tests": 3}},
+  {"id": "TR11C3 B", "human": {"correctness": 1.5, "fit": 4.75, "clarity": 5, "tests": 3}},
+  {"id": "C2T3 B", "human": {"fit": 4, "clarity": 3.8, "tests": 3.5}},
+  {"id": "C2T4 B", "human": {"fit": 4.5, "clarity": 4.5, "tests": 4.4}},
+  {"id": "C3T3 B", "human": {"fit": 4.5, "clarity": 4.5, "tests": 4.4}},
+  {"id": "C3T3 Direct", "human": {"fit": 3, "clarity": 3, "tests": 2}}
 ]
