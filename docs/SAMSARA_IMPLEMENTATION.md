@@ -40,7 +40,7 @@ In the parent folder, beside this repo, created on demand:
 ├── run.json                     # The same data for scripts
 ├── diff.patch                   # What the agent changed
 ├── trace.md                     # What the agent did, one line per step
-├── checks.log                   # Full output of the checks
+├── checks.txt                   # Full output of every check
 └── stream.jsonl                 # Raw CLI output
 ```
 
@@ -159,7 +159,7 @@ The numbers above are placeholders. `judge.code` is `null` if the call fails; th
 2. **Set up:** run the case's `setup`, then the arm's. Commit the result locally as the start point, so installed skills never show up in the diff.
 3. **Run the arm:** run `run_cmd`, save stdout to `stream.jsonl`, time it.
 4. **Diff:** `git add -A`, then `git diff --cached -W <start point>`. This captures the work whether or not the agent committed it. `-W` includes the whole of each changed function, because the code judge misses bugs in code it cannot see.
-5. **Check:** run each check; save its exit code and output.
+5. **Check:** run each check; save its exit code, and its full output to `checks.txt`. Checks run with `NO_COLOR=1` and without `FORCE_COLOR`, so a case needs no color settings or `grep`.
 6. **Extract:** take cost, time, turns and tokens from the stream's last `result` line; count agents, tool calls, errors, skills and reads from its `assistant` and `user` lines, grouped by `parent_tool_use_id`; write `trace.md`.
 7. **Judge:** make the judge call and read its `structured_output`.
 8. **Report:** write `run.json` and `report.md`, then delete the clone.
@@ -207,7 +207,7 @@ agy -p "Read all of judge-input.md in this folder and do what it says." --add-di
 |---|---|
 | Code | `judge-code.md`, task prompt, `judge_notes`, check results, diff |
 
-Check results include the last 50 lines of any failed check. The code judge never gets the trace or the arm name, so the workflow's steps can't sway the code scores.
+For a failed check, the results include its `✓` and `×` lines, or its last 50 lines if no `×` line shows what failed. If it printed nothing, they say that the check may be broken and is not proof of a bug. The code judge never gets the trace or the arm name, so the workflow's steps can't sway the code scores.
 
 **No process judge:** a second call used to score the trace. It was removed on 2026-12-24, because it gave the same score to every run and mostly repeated what the checks and the code judge had found. `trace.md` is still written, to read when a run looks odd.
 
@@ -242,8 +242,8 @@ Short, in this order:
 
 2. **Agents and tools (this run):** one row per agent (model calls, tool calls, errors, output size), then calls per tool.
 3. **Judge:** summary, then findings, most severe first.
-4. **Failed checks:** command and last lines of output; left out when all pass.
-5. **Files:** links to `diff.patch`, `trace.md` and `checks.log`.
+4. **Failed checks:** command and the same output the judge gets; left out when all pass.
+5. **Files:** links to `diff.patch`, `trace.md` and `checks.txt`.
 
 ---
 

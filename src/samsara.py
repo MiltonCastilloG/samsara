@@ -68,15 +68,32 @@ def read_stream(path):
     return metrics, "\n".join(trace)
 
 
-def run_checks(commands, clone, env):
-    """Return (how many passed, a text with each command's result)."""
+def failure_output(output):
+    """The part of a failed check's output that the report and the judge get."""
+    if not output.strip():
+        return "(No output. The check itself may be broken, so this failure is not proof of a bug.)"
+    lines = output.splitlines()
+    tests = [line for line in lines if line.lstrip(" ").startswith(("✓", "×"))]
+    # Without a failed test, the reason is elsewhere, such as a test file that doesn't load.
+    failed = any(line.lstrip(" ").startswith("×") for line in tests)
+    return "\n".join(tests if failed else lines[-50:])
+
+
+def run_checks(commands, clone, env, log):
+    """Save every check's full output to log. Return (how many passed, a text with each command's result)."""
+    # Color codes would hide the ✓ and × lines.
+    env = {**env, "NO_COLOR": "1"}
+    env.pop("FORCE_COLOR", None)
     passed, text = 0, "" if commands else "This case has no checks.\n"
-    for cmd in commands:
-        done = sh(cmd, clone, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        passed += done.returncode == 0
-        text += f"$ {cmd}\nexit {done.returncode}\n"
-        if done.returncode:
-            text += "\n".join(done.stdout.splitlines()[-50:]) + "\n"
+    with log.open("w") as file:
+        for cmd in commands:
+            done = sh(cmd, clone, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            passed += done.returncode == 0
+            head = f"$ {cmd}\nexit {done.returncode}\n"
+            file.write(f"{head}{done.stdout}\n")
+            text += head
+            if done.returncode:
+                text += failure_output(done.stdout) + "\n"
     return passed, text
 
 
@@ -159,7 +176,7 @@ def run(case_name, arm_name, judge_model):
 
     print("Checking")
     commands = case.get("checks", [])
-    passed, checks = run_checks(commands, clone, env)
+    passed, checks = run_checks(commands, clone, env, out / "checks.txt")
 
     print("Judging")
     verdict = judge_code(judge_model, prompt, case.get("judge_notes", ""), checks, diff)
