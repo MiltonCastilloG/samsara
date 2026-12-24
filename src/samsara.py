@@ -162,25 +162,20 @@ def run(case_name, arm_name, judge_model):
     passed, checks = run_checks(commands, clone, env)
 
     print("Judging")
-    task = f"# Task\n\n{prompt}"
-    results = f"# Check results\n\n{checks}"
-    code = judge_code(judge_model, prompt, case.get("judge_notes", ""), checks, diff)
-    process = judge(judge_model, "judge-process.md", task, results, f"# Trace\n\n{trace}")
+    verdict = judge_code(judge_model, prompt, case.get("judge_notes", ""), checks, diff)
 
     numbers = {
         "seconds": seconds, **metrics,
         "diff": git(clone, "diff", "--cached", "--shortstat", start).strip(),
         "checks": f"{passed}/{len(commands)}",
-        **code["scores"], **process["scores"],
+        **verdict["scores"],
         "judge": JUDGES[judge_model],
-        **{f"{name}_rubric": hashlib.sha256((SRC / f"judge-{name}.md").read_bytes()).hexdigest()[:12]
-           for name in ("code", "process")},
+        "code_rubric": hashlib.sha256((SRC / "judge-code.md").read_bytes()).hexdigest()[:12],
     }
     (out / "run.json").write_text(json.dumps(numbers, indent=2))
     report = [f"# {run_id}", "", *(f"- {k}: {v}" for k, v in numbers.items())]
-    for title, verdict in (("Code", code), ("Process", process)):
-        report += ["", f"## {title}", "", verdict["summary"], "",
-                   *(f"- no to {name}" for name in verdict["failed"]), *(f"- {f}" for f in verdict["findings"])]
+    report += ["", "## Code", "", verdict["summary"], "",
+               *(f"- no to {name}" for name in verdict["failed"]), *(f"- {f}" for f in verdict["findings"])]
     report += ["", "## Checks", "", "```", checks + "```", ""]
     (out / "report.md").write_text("\n".join(report))
     shutil.rmtree(clone)

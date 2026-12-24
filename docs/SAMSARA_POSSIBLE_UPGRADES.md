@@ -23,7 +23,7 @@ Status: **Backlog / ideas** (intentionally excluded from v1 to keep [`SAMSARA_DE
 
 ## 4. Judge Rubric Calibration
 
-- Periodic lightweight workflow to audit the judge rubrics against your own judgment on a few recent runs and adjust them (or small reference examples) when the automated judge drifts.
+- Periodic lightweight workflow to audit the judge rubric against your own judgment on a few recent runs and adjust it (or small reference examples) when the automated judge drifts.
 
 ## 5. Additional CLI Parsers & Interactive Fallback
 

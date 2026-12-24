@@ -4,7 +4,7 @@ A small command-line tool for testing agentic workflows. It answers: *"I changed
 
 It runs a coding agent on a fixed task, runs the repo's checks, has an LLM judge review the result, and writes one short report. You make the decision.
 
-> **Status:** v1, kept small on purpose. It does less than the [design](docs/SAMSARA_DESIGN.md) and [implementation plan](docs/SAMSARA_IMPLEMENTATION.md) describe: no version hashes except the judge rubrics', no records of failed runs, no per-agent numbers, no `--keep-clone` and no tests. A run that fails stops with an error and leaves its clone in `samsara-clones`. See also [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md).
+> **Status:** v1, kept small on purpose. It does less than the [design](docs/SAMSARA_DESIGN.md) and [implementation plan](docs/SAMSARA_IMPLEMENTATION.md) describe: no version hashes except the judge rubric's, no records of failed runs, no per-agent numbers, no `--keep-clone` and no tests. A run that fails stops with an error and leaves its clone in `samsara-clones`. See also [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md).
 
 ## Supported agents
 
@@ -19,7 +19,7 @@ To run Samsara:
 |---|---|
 | Python 3.11+ | Samsara itself; standard library only, nothing to `pip install` |
 | Git | Cloning the target repo and capturing the diff |
-| [Claude Code](https://code.claude.com) (`claude`) | Running the agent and the two judge calls, which use Opus by default. Sign in from a terminal with `claude auth login` |
+| [Claude Code](https://code.claude.com) (`claude`) | Running the agent and the judge, which uses Opus by default. Sign in from a terminal with `claude auth login` |
 | Antigravity CLI (`agy`) | Only for `--judge-model neon`. Sign in with `agy login` |
 
 Depending on what you test:
