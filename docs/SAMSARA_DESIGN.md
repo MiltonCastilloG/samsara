@@ -1,7 +1,7 @@
 # Samsara v1 — Design
 
 Date: 2026-12-22  
-Status: **Design spec**  
+Status: **Built (v1)**  
 Related: [`KARMA_DESIGN.md`](KARMA_DESIGN.md) · [`SAMSARA_IMPLEMENTATION.md`](SAMSARA_IMPLEMENTATION.md) · [`SAMSARA_POSSIBLE_UPGRADES.md`](SAMSARA_POSSIBLE_UPGRADES.md)
 
 ---
@@ -10,63 +10,52 @@ Related: [`KARMA_DESIGN.md`](KARMA_DESIGN.md) · [`SAMSARA_IMPLEMENTATION.md`](S
 
 **Samsara** is a standalone, minimalistic evaluation runner split out of Shinobu. Its primary job is fast **iteration and regression checks** for a solo developer: *"I changed a skill or prompt — did it help, hurt, or make no difference?"* Samsara shows the data; the decision stays with you, because most changes are trade-offs.
 
-It starts with Shinobu and Direct baselines, while structuring workflows as lightweight data so other workflows fit naturally later without an adapter framework.
-
 ---
 
 ## Design Principles
 
-1. **Minimalistic & pure CLI:** Runs from the command line (`python3 samsara.py <command>`). Zero runtime dependencies — Python 3.11+ standard library only (`pytest` for tests only).
-2. **One command, headless end-to-end:** A single `run` command handles the entire lifecycle — clone, arm setup, headless agent execution, repo checks, trace/metric extraction, automated judging, and report generation. No manual prompt pasting or `wait` polling.
-3. **Read as little as possible:** Every run ends with one compact `report.md` (plus `run.json`) backed by one automated post-run LLM judge call with a tunable rubric, which reads the diff (`judge-code.md`). The execution trace is saved for you to read, not judged.
-4. **High-signal, zero academic ceremony:** Spend model calls only on what changes decisions, and record any metric that is free to collect — repo checks, cost & time, agent and tool activity, the agent's reasoning/line of execution, and the automated judge verdict. Drop brittle hidden unit probes, regex mutation scripts, and cross-host blind judging.
-5. **Clean separation:** Case definitions, arm definitions, and the judge rubric live in the Samsara repo; throwaway clones, raw traces, and run reports live beside it in the parent folder (e.g. `samsara-runs/`).
-6. **Workflow-agnostic by data, single-CLI parser first:** Cases and arms are small JSON files. Swapping workflows on the same CLI is config-only; v1 parses one headless CLI output format (e.g. Claude Code `stream-json`).
+1. **Minimalistic & pure CLI:** Runs from the command line (`python3 src/samsara.py <command>`). Python 3.11+ standard library only.
+2. **One command, headless end-to-end:** `run` handles clone, arm setup, headless agent execution, repo checks, metric/trace extraction, automated judging, and report generation.
+3. **Read as little as possible:** Every run ends with one short `report.md` (plus `run.json`) backed by one automated post-run LLM judge call (`judge-code.md`). The execution trace is saved for you to read, not judged.
+4. **High-signal, zero ceremony:** Spend model calls only on what changes decisions, and record what the CLI stream and git already carry.
+5. **Clean separation:** Cases, arms, and the rubric live in the Samsara repo; throwaway clones, raw traces, and reports live beside it in the parent folder (`samsara-runs/`, `samsara-clones/`).
+6. **Workflow-agnostic by data, single-CLI parser first:** Cases and arms are small JSON files; v1 parses Claude Code `stream-json`.
 
 ---
 
 ## Core Structure & Capabilities (v1)
 
 - **Repo skeleton:**
-  - `samsara.py` — single-entry CLI.
-  - `cases/<name>/case.json` — target repo URL/path, pinned `base_commit`, optional `setup` (e.g. `pnpm install`), optional repo `checks` (build/lint/typecheck/tests), and optional short `judge_notes`. The task prompt sits beside it in `task.md`.
-  - `arms/<name>.json` — optional clone-local `setup` command (e.g. installing skills), optional `version_cmd` (to record exact workflow commit), and headless `run_cmd`.
-  - `judge-code.md` — tunable rubric for the automated post-run review of code and test quality.
+  - `src/samsara.py` — single-entry CLI (`run`, `rejudge`, `list`).
+  - `src/golden.py` — calibrates the code judge against human scores in `golden.json`.
+  - `src/judge-code.md` — tunable rubric for code and test review.
+  - `cases/<name>/` & `private-cases/<name>/` — `case.json` (repo, `base_commit`, optional `setup`, `checks`, `judge_notes`) and `task.md`.
+  - `arms/<name>.json` — optional clone-local `setup` and headless `run_cmd`.
 - **End-to-end run (`run <case> <arm>`):**
-  1. Fetches only `base_commit` and its history into a fresh throwaway directory outside the workspace (a full clone would contain the finished solution).
-  2. Runs the case's `setup`, then the arm's, inside the throwaway clone and records `base_commit`, arm version, Samsara commit, and hashes of the case files, arm file and judge rubric.
-  3. Invokes the arm headlessly, capturing wall-clock time and raw CLI stream output.
-  4. Captures `git diff`, then runs the case's repo `checks`.
-  5. Extracts every metric the CLI output already carries (cost, time, tokens, turns, subagent invocations, tool calls and errors, skills used, file reads) and a readable execution trace (steps, subagents, tool calls, visible text) from the CLI output.
-  6. Runs one post-run LLM judge call (Claude Opus 5.6 through `claude -p` by default, or Gemini 4 Neon through `agy -p` with `--judge-model neon`, which uses no Claude quota). The judge gets the diff and never the trace or arm name, so it isn't told which workflow it is scoring.
-  7. Writes `run.json` and a compact `report.md` (archiving raw diff and trace beside them) and removes the throwaway clone (unless `--keep-clone` is passed).
-- **Discovery (`list`):** Lists cases, arms, and recent runs with their numbers, one row per run. `report.md` shows the same rows for its case. No verdict or winner is computed.
+  1. Fetches only `base_commit` into a fresh throwaway directory outside the workspace (so the finished solution is absent).
+  2. Runs case `setup`, then arm `setup`, and commits the starting point so installed skills never appear in the diff.
+  3. Runs the arm headlessly, capturing wall-clock time and `stream.jsonl`, then extracts metrics and `trace.md`.
+  4. Captures `git diff --cached -W` (whole functions) and runs the case's `checks`.
+  5. Writes an initial `run.json` and `report.md` before calling the judge.
+  6. Runs one blind code-judge call (Opus by default via `claude -p`, or `--judge-model neon` via `agy -p`), without the trace or arm name. If the judge fails, the error is recorded in `report.md` and the run continues without retrying; re-run later with `rejudge`.
+  7. Updates `run.json` and `report.md`, and deletes the throwaway clone.
+- **Discovery (`list [case]`):** Lists cases, arms, and recent runs, or an aligned table for one case. No winner is computed.
 
 ---
 
 ## Guardrails
 
-Keep guardrails **disaster-only**:
-
-- **Separation, not a sandbox:** Throwaway clones and run artifacts always live outside the Samsara repo, so running agents don't come across the judge rubric, case notes or old runs by accident. Agents run with permissions bypassed, so nothing stops one that goes looking. Accepted for v1; a real sandbox is a possible upgrade.
-- **Clone-local arm setup:** Arm `setup` must scope skills/config to the throwaway clone — never mutate global host configs or leak skills between arms.
-- **Traceable runs:** Every `run.json` pins `base_commit`, arm version, Samsara commit, and hashes of the case files, arm file and judge rubric, so uncommitted edits to a prompt, model or command still show up.
-- **Failed runs are recorded:** A run that stops on an error still leaves a minimal `run.json` and `report.md`, and appears in `list`.
-- **Clean teardown:** Throwaway clones are removed after archiving artifacts unless `--keep-clone` is explicitly set.
+- **Separation, not a sandbox:** Clones and run artifacts live outside the Samsara repo so agents don't stumble onto rubrics or old runs. Agents run with permissions bypassed.
+- **Clone-local arm setup:** Arm `setup` must scope skills/config to the throwaway clone and never mutate global host configs.
+- **Judge comparability:** Every judged `run.json` records the judge model and a hash of `judge-code.md`.
+- **Failure behavior:** Setup or agent errors stop the run and leave the clone in `samsara-clones/` for inspection. Judge errors are reported in `report.md` without retrying.
 
 ---
 
 ## Explicit Non-Goals (v1)
 
-- No separate probe harness or regex mutation (`breaks.py`). A case may have one hidden test script, run as an ordinary check. It uses only what the spec fixes or what existed before the task.
-- No manual interactive mode, prompt copy-pasting, or `wait` mtime polling. Real sessions are recorded separately, by [Karma](KARMA_DESIGN.md).
+- No manual interactive mode or mtime polling. Real sessions are recorded separately by [Karma](KARMA_DESIGN.md).
 - No cross-host or multi-sample blind judging.
-- No E2E Playwright/API verification harness yet.
-- No `compare` command, HTML report viewer, or multi-CLI output parsers yet.
-- No coupling to the internals of any workflow or other tool.
+- No coupling to the internals of any workflow.
 
----
-
-## Deferred Backlog
-
-See [`SAMSARA_POSSIBLE_UPGRADES.md`](SAMSARA_POSSIBLE_UPGRADES.md) for intentionally deferred ideas (`compare`, HTML viewer, E2E verification, judge calibration, additional CLI parsers, and real-work case capture).
+Deferred ideas live as one-liners in [`SAMSARA_POSSIBLE_UPGRADES.md`](SAMSARA_POSSIBLE_UPGRADES.md).

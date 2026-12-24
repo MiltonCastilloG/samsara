@@ -4,7 +4,15 @@ A small command-line tool for testing agentic workflows. It answers: *"I changed
 
 It runs a coding agent on a fixed task, runs the repo's checks, has an LLM judge review the result, and writes one short report. You make the decision.
 
-> **Status:** v1, kept small on purpose. It does less than the [design](docs/SAMSARA_DESIGN.md) and [implementation plan](docs/SAMSARA_IMPLEMENTATION.md) describe: no version hashes except the judge rubric's, no records of failed runs, no per-agent numbers, no `--keep-clone` and no tests. A run that fails stops with an error and leaves its clone in `samsara-clones`. See also [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md).
+> **Status:** v1, kept small on purpose. See [design](docs/SAMSARA_DESIGN.md), [implementation](docs/SAMSARA_IMPLEMENTATION.md), and [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md).
+
+## How the pieces fit
+
+- **Case** (`cases/<name>/` or `private-cases/<name>/`): pinned repo commit, `task.md`, and optional checks.
+- **Arm** (`arms/<name>.json`): the agent command and optional clone-local setup (e.g. skills) being tested.
+- **Samsara** (`src/samsara.py`): runs an arm on a case, runs checks, judges the diff, and writes a report.
+- **Karma** (`src/karma.py`, `/karma`): records real sessions and can draft a private case from one.
+- **Golden** (`src/golden.py`): tests the code judge against your scores in `golden.json`.
 
 ## Supported agents
 
@@ -45,6 +53,13 @@ python3 src/samsara.py run patient-list-sort direct
 
 ```bash
 python3 src/samsara.py list
+python3 src/samsara.py list patient-list-sort
+```
+
+If a judge call fails, `run` saves the pre-judge report and continues. Re-run the judge later with:
+
+```bash
+python3 src/samsara.py rejudge patient-list-sort/<arm>--<time>
 ```
 
 Opus judges by default. To use Gemini 4 Neon instead, which uses no Claude quota:
@@ -62,6 +77,8 @@ python3 src/golden.py
 ```
 
 To record a real session instead of a test case, use [Karma](docs/KARMA_DESIGN.md): archive the session, open Claude Code in this repo and type `/karma save <worktree>`. After your corrections, archive again and type `/karma close <karma-id>`. `/karma list-active` shows what isn't closed yet.
+
+If a recorded session would make a good test, type `/karma case <karma-id>`. It drafts a private case from the record: same repo, same starting commit, your messages as the task. You approve the wording, then run it like any other case.
 
 Each case is a folder with a `case.json` and a `task.md`. Public ones go in `cases/`. Put private ones in `private-cases/`, which git ignores, so back it up yourself. Both run the same way, by name; if a name is in both, the private one is used.
 

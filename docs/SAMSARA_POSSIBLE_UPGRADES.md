@@ -1,41 +1,17 @@
-# Samsara — Possible Upgrades (Post-v1)
+# Samsara — Possible Upgrades
 
-Date: 2026-12-22  
-Status: **Backlog / ideas** (intentionally excluded from v1 to keep [`SAMSARA_DESIGN.md`](SAMSARA_DESIGN.md) minimal)
+Intentionally left out of v1 to keep Samsara small.
 
----
-
-## 1. Side-by-Side Comparison (`samsara compare`)
-
-- Compare two or more saved `run.json` records (e.g. `shinobu@before` vs. `shinobu@after`, or `shinobu` vs. `direct`).
-- Print a compact delta table: repo checks, tokens, `$`, wall-clock time, turns/stops, and judge score/verdict summary.
-
-## 2. Visual HTML Report Viewer
-
-- Generate a lightweight standalone HTML report per run (or comparison) so you can scan the scorecard, judge bullets, execution timeline, and any future E2E recordings in one browser tab.
-
-## 3. Real Black-Box E2E Verification (UX Video & Backend API)
-
-- **Idea:** Replace the old fragile hidden unit probes and regex `breaks.py` with real black-box checks — Playwright scripts recording video for UX tasks (so your eyes can quickly verify behavior) and real HTTP calls for backend tasks.
-- **Open trade-offs to resolve before building:**
-  - *Case-owned E2E scripts:* Deterministic and cost zero agent tokens, but require specifying exact element names/selectors or API shapes — which risks false failures *and* may distort tasks away from realistic, open-ended usage by forcing an artificial contract.
-  - *Agent-driven demos:* Zero upfront scripting and no forced contract, but non-deterministic across runs and burns extra agent tokens.
-
-## 4. Judge Rubric Calibration
-
-- Periodic lightweight workflow to audit the judge rubric against your own judgment on a few recent runs and adjust it (or small reference examples) when the automated judge drifts.
-
-## 5. Additional CLI Parsers & Interactive Fallback
-
-- Add small output parsers for other headless agent CLIs (e.g. Codex, Gemini CLI) beyond v1's initial CLI parser so cross-CLI comparisons capture full token/cost/trace metrics.
-- Optional manual/attach wrap-up mode if you ever need to evaluate IDE-only workflows (e.g. Cursor or Antigravity UI) that cannot run headlessly.
-
-## 6. Fast Real-Work Case Capture
-
-- Helper to turn a real commit from one of your repos into a `cases/<name>/` folder in a couple of minutes (pinning parent commit, repo checks, and your original prompt).
-
-## 7. Extra Guardrails & Repeats
-
-- Per-run time and dollar caps (e.g. Claude Code's `--max-budget-usd`), once a headless run has actually run away.
-- **Repeat runs:** `run --repeat N`, reporting the mean and range of each number. The same arm on the same task gives different results each time, so with one run per arm a small difference may be chance. Likely the first upgrade needed. Until then, run the same command again by hand and compare the columns in `report.md`.
-- **Real sandbox:** run the agent in a container or under a separate user that cannot read the Samsara repo, old runs or other checkouts of the target project.
+- `samsara compare`: side-by-side delta table across selected runs.
+- `--keep-clone`: keep the throwaway clone after a run for inspection.
+- Run provenance in `run.json`: record `base_commit`, Samsara commit, case/arm file hashes, and optional `version_cmd` output.
+- Failed-run records: write a `status: failed` `run.json`/`report.md` and clean up the clone when setup or the agent fails.
+- Richer stream metrics: API time, turns, input/thinking/cache tokens, per-agent and per-tool breakdowns, skills used, repeat reads, and tool output size.
+- Richer `report.md`: multi-column table of recent runs for the same case, per-file diff stats, and links to `diff.patch`, `trace.md`, and `checks.txt`.
+- Repeat runs (`--repeat N`): run an arm multiple times and report mean and range.
+- Run caps: `--max-budget-usd` or wall-clock timeout to stop runaway runs.
+- Real sandbox: run agents in a container or separate user isolated from this repo and host files.
+- Black-box E2E checks: Playwright video recordings for UX tasks and real HTTP calls for backend tasks.
+- Visual HTML report viewer: standalone browser view for scorecards, findings, traces, and E2E recordings.
+- Additional CLI parsers & interactive fallback: support other headless CLIs (Codex, Gemini CLI) or IDE-only workflows.
+- Fast commit-to-case helper: turn any git commit directly into a `cases/<name>/` folder.

@@ -34,7 +34,7 @@ def read_stream(path):
     """Return (metrics, trace) from a Claude Code stream-json file."""
     result, trace, names = {}, [], {None: "main"}
     calls = errors = 0
-    for line in path.open():
+    for line in path.read_text().splitlines():
         event = json.loads(line)
         if event["type"] == "result":
             result = event
@@ -117,8 +117,14 @@ def judge(model, rubric, *sections):
             cmd = ["claude", "-p", "--effort", "medium", "--tools", "", "--setting-sources", "project",
                    "--strict-mcp-config", "--dangerously-skip-permissions"]
         cmd += ["--model", JUDGES[model], "--output-format", "json", "--json-schema", json.dumps(schema)]
-        out = subprocess.run(cmd, cwd=tmp, text=True, check=True, input=text, stdout=subprocess.PIPE).stdout
-    verdict = json.loads(out)["structured_output"]
+        done = subprocess.run(cmd, cwd=tmp, text=True, input=text, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if done.returncode:
+        detail = (done.stderr or done.stdout).strip()[:400]
+        raise RuntimeError(f"exit {done.returncode}: {detail or 'no output'}")
+    try:
+        verdict = json.loads(done.stdout)["structured_output"]
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        raise RuntimeError(f"bad judge output ({error}): {done.stdout.strip()[:300]}") from error
     verdict["failed"] = []
     for score in checks:
         answers = verdict["checks"][score]
@@ -132,25 +138,59 @@ def judge_code(model, task, notes, checks, diff):
                  f"# Check results\n\n{checks}", f"# Diff\n\n{diff}")
 
 
-def run(case_name, arm_name, judge_model):
+def case_folder(case_name):
     folder = ROOT / "private-cases" / case_name
-    if not folder.exists():
-        folder = ROOT / "cases" / case_name
+    return folder if folder.exists() else ROOT / "cases" / case_name
+
+
+def expand_repo(repo, env, case_name):
+    try:
+        return Template(repo).substitute(env)
+    except KeyError as missing:
+        sys.exit(f"Environment variable {missing.args[0]} is not set (needed by {case_name}/case.json)")
+
+
+def write_report(out, run_id, numbers, checks, verdict=None, judge_error=None):
+    (out / "run.json").write_text(json.dumps(numbers, indent=2))
+    report = [f"# {run_id}", "", *(f"- {k}: {v}" for k, v in numbers.items())]
+    if verdict:
+        report += ["", "## Code", "", verdict["summary"], "",
+                   *(f"- no to {name}" for name in verdict["failed"]), *(f"- {f}" for f in verdict["findings"])]
+    elif judge_error:
+        report += ["", "## Code", "", f"Judge failed: {judge_error}"]
+    report += ["", "## Checks", "", "```", checks + "```", ""]
+    (out / "report.md").write_text("\n".join(report))
+
+
+def read_checks(run_dir):
+    report = run_dir / "report.md"
+    if report.exists():
+        text = report.read_text()
+        marker = "\n## Checks\n\n```\n"
+        if marker in text:
+            return text.split(marker, 1)[1].rsplit("```", 1)[0]
+    checks = run_dir / "checks.txt"
+    return checks.read_text() if checks.exists() else "This case has no checks.\n"
+
+
+def run(case_name, arm_name, judge_model):
+    folder = case_folder(case_name)
     case = json.loads((folder / "case.json").read_text())
     prompt = (folder / "task.md").read_text()
     arm = json.loads((ROOT / "arms" / f"{arm_name}.json").read_text())
     run_id = f"{case_name}/{arm_name}--{time.strftime('%Y%m%d-%H%M%S')}"
     # The clone path can show up in check output, which the code judge reads, so it leaves out the arm.
     out, clone = RUNS / run_id, CLONES / run_id.split("--")[-1]
-    out.mkdir(parents=True)
-    clone.mkdir(parents=True)
     env = {**os.environ, "PROMPT": prompt, "WORKSPACE": str(ROOT.parent),
            "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"}  # wait for background subagents, however long
+    repo = expand_repo(case["repo"], env, case_name)
+    out.mkdir(parents=True)
+    clone.mkdir(parents=True)
 
     print("Setting up", clone)
     git(clone, "init", "-q")
     # Fetch only the base commit: a full clone would contain the finished solution.
-    git(clone, "fetch", "-q", Template(case["repo"]).safe_substitute(env), case["base_commit"])
+    git(clone, "fetch", "-q", repo, case["base_commit"])
     git(clone, "checkout", "-q", "--detach", "FETCH_HEAD")
     for step in (case, arm):
         sh(step.get("setup", "true"), clone, env=env, check=True)
@@ -177,29 +217,75 @@ def run(case_name, arm_name, judge_model):
     print("Checking")
     commands = case.get("checks", [])
     passed, checks = run_checks(commands, clone, env, out / "checks.txt")
-
-    print("Judging")
-    verdict = judge_code(judge_model, prompt, case.get("judge_notes", ""), checks, diff)
-
     numbers = {
         "seconds": seconds, **metrics,
         "diff": git(clone, "diff", "--cached", "--shortstat", start).strip(),
         "checks": f"{passed}/{len(commands)}",
-        **verdict["scores"],
-        "judge": JUDGES[judge_model],
-        "code_rubric": hashlib.sha256((SRC / "judge-code.md").read_bytes()).hexdigest()[:12],
     }
-    (out / "run.json").write_text(json.dumps(numbers, indent=2))
-    report = [f"# {run_id}", "", *(f"- {k}: {v}" for k, v in numbers.items())]
-    report += ["", "## Code", "", verdict["summary"], "",
-               *(f"- no to {name}" for name in verdict["failed"]), *(f"- {f}" for f in verdict["findings"])]
-    report += ["", "## Checks", "", "```", checks + "```", ""]
-    (out / "report.md").write_text("\n".join(report))
+    write_report(out, run_id, numbers, checks)
+
+    print("Judging")
+    try:
+        verdict = judge_code(judge_model, prompt, case.get("judge_notes", ""), checks, diff)
+    except Exception as error:
+        print(f"Judge failed: {error}", file=sys.stderr)
+        write_report(out, run_id, numbers, checks, judge_error=error)
+    else:
+        numbers.update({
+            **verdict["scores"],
+            "judge": JUDGES[judge_model],
+            "code_rubric": hashlib.sha256((SRC / "judge-code.md").read_bytes()).hexdigest()[:12],
+        })
+        write_report(out, run_id, numbers, checks, verdict=verdict)
     shutil.rmtree(clone)
     print(out / "report.md")
 
 
-def list_all():
+def rejudge(run_ref, judge_model):
+    out = Path(run_ref)
+    if not out.exists():
+        out = RUNS / run_ref
+    out = out.resolve()
+    if not (out / "run.json").exists() or not (out / "diff.patch").exists():
+        sys.exit(f"Not a run folder: {run_ref}")
+    case_name = out.parent.name
+    folder = case_folder(case_name)
+    case = json.loads((folder / "case.json").read_text())
+    prompt = (folder / "task.md").read_text()
+    numbers = json.loads((out / "run.json").read_text())
+    checks = read_checks(out)
+    diff = (out / "diff.patch").read_text()
+    run_id = f"{case_name}/{out.name}"
+    print("Judging", run_id)
+    verdict = judge_code(judge_model, prompt, case.get("judge_notes", ""), checks, diff)
+    numbers.update({
+        **verdict["scores"],
+        "judge": JUDGES[judge_model],
+        "code_rubric": hashlib.sha256((SRC / "judge-code.md").read_bytes()).hexdigest()[:12],
+    })
+    write_report(out, run_id, numbers, checks, verdict=verdict)
+    print(out / "report.md")
+
+
+def list_all(case_name=None):
+    if case_name:
+        paths = sorted((RUNS / case_name).glob("*/run.json"), key=lambda p: p.stat().st_mtime)
+        if not paths:
+            sys.exit(f"No runs for {case_name}")
+        run_w = max(3, *(len(p.parent.name) for p in paths))
+        cols = [("run", run_w), ("time", 7), ("cost", 6), ("checks", 6),
+                ("corr", 4), ("tests", 5), ("fit", 3), ("clar", 4), ("judge", 0)]
+        print("  ".join(f"{name:<{w}}" if w else name for name, w in cols))
+        for path in paths:
+            d = json.loads(path.read_text())
+            sec = d.get("seconds")
+            dur = f"{sec // 60}m{sec % 60:02d}s" if isinstance(sec, int) else "-"
+            cost = f"${d['cost_usd']:.2f}" if "cost_usd" in d else "-"
+            vals = [path.parent.name, dur, cost, str(d.get("checks", "-")),
+                    str(d.get("correctness", "-")), str(d.get("tests", "-")),
+                    str(d.get("fit", "-")), str(d.get("clarity", "-")), str(d.get("judge", "-"))]
+            print("  ".join(f"{v:<{w}}" if w else v for v, (_, w) in zip(vals, cols)))
+        return
     for kind in ("cases", "private-cases"):
         print(f"{kind}:", *sorted(p.parent.name for p in ROOT.glob(f"{kind}/*/case.json")))
     print("arms:", *sorted(p.stem for p in ROOT.glob("arms/*.json")))
@@ -218,9 +304,15 @@ if __name__ == "__main__":
     run_parser.add_argument("case")
     run_parser.add_argument("arm")
     add_judge_flag(run_parser)
-    commands.add_parser("list", help="show cases, arms and recent runs")
+    rejudge_parser = commands.add_parser("rejudge", help="re-run the code judge on a saved run")
+    rejudge_parser.add_argument("run", help="run folder path or <case>/<arm>--<time>")
+    add_judge_flag(rejudge_parser)
+    list_parser = commands.add_parser("list", help="show cases, arms and recent runs")
+    list_parser.add_argument("case", nargs="?", help="show a table of runs for one case")
     args = parser.parse_args()
     if args.command == "run":
         run(args.case, args.arm, args.judge_model)
+    elif args.command == "rejudge":
+        rejudge(args.run, args.judge_model)
     else:
-        list_all()
+        list_all(args.case)
