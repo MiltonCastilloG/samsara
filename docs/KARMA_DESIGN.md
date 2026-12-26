@@ -79,12 +79,12 @@ The draft needs one read: messages from a conversation rarely work as a single t
 
 ## Numbers
 
-- **Cost, tokens and models:** from the totals Claude Code writes in the transcript (its `cost-state` entry). Karma calculates no prices.
+- **Cost, tokens and models:** from the totals Claude Code writes in the transcript (its `cost-state` entry). Karma calculates no prices. Tokens are split into input, cache read, cache write and output; `input_tokens` leaves out the cached part.
 - **Working time:** model time plus tool time, from the same entry. Waiting for you isn't included.
 - **Subagents, tool calls and errors:** counted from the transcripts.
 - **Diff size:** from git.
 
-The totals keep growing when a session is resumed, so for a session already in `save`, `close` subtracts the saved ones. A new session counts in full.
+The totals keep growing when a session is resumed, so for a session already in `save`, `close` subtracts the saved ones. A new session counts in full. If the `save` is from before input and cache tokens were recorded, `close` leaves those out for a resumed session.
 
 ## Rules
 

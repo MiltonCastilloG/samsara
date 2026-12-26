@@ -30,6 +30,16 @@ def git(clone, *args):
     return subprocess.run(["git", *args], cwd=clone, text=True, check=True, stdout=subprocess.PIPE).stdout
 
 
+def token_counts(used):
+    """Sum Claude Code's `modelUsage` over all models. Thinking is part of output."""
+    return {name: sum(model[key] for model in used.values()) for name, key in (
+        ("input_tokens", "inputTokens"),  # only what was neither read from the cache nor written to it
+        ("cache_read_tokens", "cacheReadInputTokens"),
+        ("cache_write_tokens", "cacheCreationInputTokens"),
+        ("output_tokens", "outputTokens"),
+    )}
+
+
 def read_stream(path):
     """Return (metrics, trace) from a Claude Code stream-json file."""
     result, trace, names = {}, [], {None: "main"}
@@ -60,7 +70,7 @@ def read_stream(path):
     metrics = {
         "cost_usd": round(result["total_cost_usd"], 2),
         # Not `usage`: that covers only the main agent's last turn.
-        "output_tokens": sum(m["outputTokens"] for m in result["modelUsage"].values()),
+        **token_counts(result["modelUsage"]),
         "subagents": len(names) - 1,
         "tool_calls": calls,
         "tool_errors": errors,

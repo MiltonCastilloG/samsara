@@ -33,11 +33,16 @@ class SamsaraTests(unittest.TestCase):
                     {"type": "tool_result", "tool_use_id": "t2", "is_error": True, "content": "boom"},
                 ]}},
                 {"type": "result", "is_error": False, "total_cost_usd": 1.234,
-                 "modelUsage": {"a": {"outputTokens": 100}, "b": {"outputTokens": 50}}},
+                 "modelUsage": {
+                     "a": {"inputTokens": 1, "cacheReadInputTokens": 1000, "cacheCreationInputTokens": 200,
+                           "outputTokens": 100},
+                     "b": {"inputTokens": 2, "cacheReadInputTokens": 3000, "cacheCreationInputTokens": 400,
+                           "outputTokens": 50}}},
             ])
             metrics, trace = samsara.read_stream(stream)
             self.assertEqual(metrics, {
-                "cost_usd": 1.23, "output_tokens": 150, "subagents": 1, "tool_calls": 2, "tool_errors": 1,
+                "cost_usd": 1.23, "input_tokens": 3, "cache_read_tokens": 4000, "cache_write_tokens": 600,
+                "output_tokens": 150, "subagents": 1, "tool_calls": 2, "tool_errors": 1,
             })
             self.assertIn("main: TEXT Checking files", trace)
             self.assertIn("worker: Bash", trace)
@@ -134,7 +139,8 @@ class KarmaTests(unittest.TestCase):
                 {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "u1"}]}},
                 {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "u1", "is_error": True}]}},
                 {"type": "cost-state", "totalCostUSD": 2.5, "totalAPIDuration": 4000, "totalToolDuration": 1000,
-                 "modelUsage": {"sonnet": {"outputTokens": 300, "costUSD": 2.5}}},
+                 "modelUsage": {"sonnet": {"inputTokens": 5, "cacheReadInputTokens": 9000,
+                                           "cacheCreationInputTokens": 700, "outputTokens": 300, "costUSD": 2.5}}},
             ]
             nums = karma.numbers(path, entries)
             self.assertEqual(nums["cost_usd"], 2.5)
@@ -144,6 +150,14 @@ class KarmaTests(unittest.TestCase):
             delta = karma.add_up({"s1": nums}, {"s1": {**nums, "cost_usd": 1.0, "cost of sonnet": 1.0}})
             self.assertEqual(delta["cost_usd"], 1.5)
             self.assertEqual(delta["cost of sonnet"], 1.5)
+
+            self.assertEqual(nums["cache_read_tokens"], 9000)
+            delta = karma.add_up({"s1": nums}, {"s1": {**nums, "cache_read_tokens": 4000}})
+            self.assertEqual(delta["cache_read_tokens"], 5000)
+            # A record from before these counts existed: no number beats a wrong one.
+            old = {name: value for name, value in nums.items() if name != "cache_read_tokens"}
+            self.assertNotIn("cache_read_tokens", karma.add_up({"s1": nums}, {"s1": old}))
+            self.assertEqual(karma.add_up({"s2": nums}, {"s1": old})["cache_read_tokens"], 9000)
 
 
 if __name__ == "__main__":

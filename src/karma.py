@@ -3,7 +3,7 @@ import argparse, json, re, shutil, sys, time
 from datetime import datetime
 from pathlib import Path
 
-from samsara import ROOT, RUNS, git
+from samsara import ROOT, RUNS, git, token_counts
 
 KARMA = RUNS / "karma"
 PROJECTS = Path.home() / ".claude" / "projects"
@@ -99,7 +99,7 @@ def numbers(path, entries):
     used = totals["modelUsage"]
     return {
         "cost_usd": totals["totalCostUSD"],
-        "output_tokens": sum(model["outputTokens"] for model in used.values()),
+        **token_counts(used),
         "working_seconds": (totals["totalAPIDuration"] + totals["totalToolDuration"]) / 1000,
         "subagents": len(agents), "tool_calls": len(calls), "tool_errors": len(errors),
         **{f"cost of {name}": model["costUSD"] for name, model in used.items()},
@@ -108,9 +108,14 @@ def numbers(path, entries):
 
 def add_up(sessions, saved):
     """Sum the sessions, minus what `save` already counted for them."""
+    # Older records have only output tokens. Without a count to subtract, leave that number out.
+    unknown = {name for session, values in sessions.items() if session in saved
+               for name in values if name.endswith("_tokens") and name not in saved[session]}
     total = {}
     for session, values in sessions.items():
         for name, value in values.items():
+            if name in unknown:
+                continue
             total[name] = total.get(name, 0) + value - saved.get(session, {}).get(name, 0)
     return {name: round(value, 3) for name, value in total.items() if value or not name.startswith("cost of")}
 

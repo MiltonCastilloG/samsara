@@ -75,6 +75,9 @@ Created beside this repo on demand:
 {
   "seconds": 220,
   "cost_usd": 0.64,
+  "input_tokens": 46,
+  "cache_read_tokens": 812400,
+  "cache_write_tokens": 64300,
   "output_tokens": 12450,
   "subagents": 2,
   "tool_calls": 31,
@@ -89,6 +92,8 @@ Created beside this repo on demand:
   "code_rubric": "8a0d1850ce78"
 }
 ```
+
+`input_tokens` counts only input that was neither read from nor written to the cache. Total input is the first three token counts together.
 
 Before the judge runs (or if the judge fails), `run.json` is written with everything up to `checks`.
 
