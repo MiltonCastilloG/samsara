@@ -29,12 +29,19 @@ The CLI does all the work:
 
 | Command | Does |
 |---|---|
-| `python3 src/karma.py sessions <folder>` | Lists the folder's sessions: title, last activity, session ID |
+| `python3 src/karma.py sessions <folder>` | Lists the sessions that worked in the folder: session ID, last activity, how many of their tool calls were there, title |
 | `python3 src/karma.py save <karma-id> <folder> <session-id>...` | Records the session |
 | `python3 src/karma.py close <karma-id> [<session-id>...] [--note <text>]` | Records what changed since `save`. No session is needed if you only edited by hand |
+| `python3 src/karma.py case <karma-id> [--setup <command>] [--check <command>]...` | Drafts a private Samsara case from the record |
 | `python3 src/karma.py list-active` | Lists what is saved but not closed: karma ID, folder, save date |
 
 `/karma` is a thin command on top, in this repo's `.claude/skills/karma/`. It lists the sessions, asks which one, builds the ID, runs the CLI and asks for the note at `close`. It starts only when you type it, in its own session opened in this repo, so its cost never reaches the measured session.
+
+## Finding sessions
+
+A session belongs to a folder if it worked there, wherever it was opened. Most are opened in Lagann and work in `worktrees/<name>`. Karma counts the tool calls that ran from the folder or name its path, and lists the sessions with the most first. Sessions that only looked at the folder show up too, with a low count, so you still choose.
+
+The cost is always the whole session's. If it also worked elsewhere, that work is included, and the count shows it.
 
 ## Cutoffs
 
@@ -56,6 +63,19 @@ One folder per ID, `samsara-runs/karma/<karma-id>/`:
 | `after-messages.md` | `close` | Your messages after save |
 | `note.md` | `close` | What you corrected and why |
 | `transcripts/` | both | Copies of the sessions, subagents included |
+
+## From Karma to a Samsara case
+
+Most records stay records. For one worth repeating, `/karma case <karma-id>` drafts `private-cases/<id without karma->/`:
+
+| Case field | Comes from |
+|---|---|
+| `repo`, `base_commit` | The record: the repo behind the worktree, so the worktree can be gone, and the commit the work started from |
+| `task.md` | Your messages up to `save`, plus a line telling the agent not to ask questions |
+| `judge_notes` | Your note from `close`, if there is one |
+| `setup`, `checks` | The flags. `/karma` finds the commands in the repo |
+
+The draft needs one read: messages from a conversation rarely work as a single task. `/karma` proposes a cleaner `task.md` and changes it only when you agree. Corrections after `save` never go into the task, because they would give away what the first try got wrong. Nothing is run.
 
 ## Numbers
 

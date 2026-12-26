@@ -3,19 +3,43 @@ import argparse, json, re, shutil, sys, time
 from datetime import datetime
 from pathlib import Path
 
-from samsara import RUNS, git
+from samsara import ROOT, RUNS, git
 
 KARMA = RUNS / "karma"
 PROJECTS = Path.home() / ".claude" / "projects"
-
-
-def session_files(folder):
-    """Claude Code names a folder's transcripts after its path, with - for every other character."""
-    return (PROJECTS / re.sub(r"[^a-zA-Z0-9]", "-", str(folder))).glob("*.jsonl")
+# Ends every task made from a session, because nobody is there to answer in a test run.
+HEADLESS = ("Work only in this checkout. Don't ask questions: decide, and list your decisions at the end. "
+            "Don't push.")
 
 
 def read(path):
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def session_files(folder):
+    """Find the sessions that worked in this folder, wherever they were opened.
+
+    Returns {path: (tool calls in the folder, all tool calls)}, the most calls in the folder first.
+    A call counts if it ran from the folder or names it. Paths may start with ~, so home is left out.
+    """
+    home = f"{Path.home()}/"
+    inside = re.compile(re.escape(str(folder).removeprefix(home)) + r"(?![\w.-])")
+    # Claude Code names a folder's transcripts after its path, with - for every other character.
+    own = PROJECTS / re.sub(r"[^a-zA-Z0-9]", "-", str(folder))
+    found = {}
+    for path in PROJECTS.glob("*/*.jsonl"):
+        if path.parent != own and not inside.search(path.read_text(errors="replace")):
+            continue
+        calls = {}
+        for entry in read(path):
+            content = (entry.get("message") or {}).get("content")
+            for block in content if isinstance(content, list) else []:
+                if block["type"] == "tool_use":
+                    calls[block["id"]] = bool(inside.search(entry.get("cwd") or "")
+                                              or inside.search(json.dumps(block["input"], ensure_ascii=False)))
+        if path.parent == own or any(calls.values()):
+            found[path] = sum(calls.values()), len(calls)
+    return dict(sorted(found.items(), key=lambda item: item[1][0], reverse=True))
 
 
 def user_text(entry):
@@ -94,7 +118,7 @@ def add_up(sessions, saved):
 def load_sessions(folder, ids):
     files = {path.stem: path for path in session_files(folder)}
     if missing := [session for session in ids if session not in files]:
-        sys.exit(f"Not a session of {folder}: {', '.join(missing)}")
+        sys.exit(f"No work in {folder} by: {', '.join(missing)}")
     return {session: (files[session], read(files[session])) for session in ids}
 
 
@@ -153,10 +177,11 @@ def record(out, karma, part, before, sessions, since=0):
 
 
 def sessions(args):
-    for path in sorted(session_files(args.folder), key=lambda p: p.stat().st_mtime, reverse=True):
+    for path, (here, calls) in session_files(args.folder).items():
         titles = {entry["type"]: entry for entry in read(path) if entry["type"] in ("ai-title", "custom-title")}
         title = titles.get("custom-title", {}).get("customTitle") or titles.get("ai-title", {}).get("aiTitle")
-        print(path.stem, time.strftime("%Y-%m-%d %H:%M", time.localtime(path.stat().st_mtime)), title or "(no title)")
+        print(path.stem, time.strftime("%Y-%m-%d %H:%M", time.localtime(path.stat().st_mtime)),
+              f"{here} of {calls} tool calls here:", title or "(no title)")
 
 
 def save(args):
@@ -166,7 +191,9 @@ def save(args):
     if out.exists():
         sys.exit(f"{args.karma_id} is already saved.")
     base = git(args.folder, "rev-parse", args.base).strip() if args.base else starting_point(args.folder)
-    record(out, {"folder": str(args.folder)}, "save", base, load_sessions(args.folder, args.session))
+    # The repo itself, because a worktree may be gone by the time this becomes a case.
+    repo = git(args.folder, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+    record(out, {"folder": str(args.folder), "repo": repo}, "save", base, load_sessions(args.folder, args.session))
 
 
 def close(args):
@@ -182,6 +209,30 @@ def close(args):
     record(out, karma, "close", karma["save"]["to"], loaded, karma["save"]["time"])
 
 
+def case(args):
+    """Draft a private case: same repo, same starting commit, your messages as the task."""
+    saved = KARMA / args.karma_id
+    if not (saved / "karma.json").exists():
+        sys.exit(f"{args.karma_id} is not saved.")
+    name = args.karma_id.removeprefix("karma-")
+    for kind in ("private-cases", "cases"):
+        if (ROOT / kind / name).exists():
+            sys.exit(f"{kind}/{name} already exists.")
+    karma = json.loads((saved / "karma.json").read_text())
+    draft = {"repo": karma["repo"], "base_commit": karma["save"]["from"]}
+    if args.setup:
+        draft["setup"] = args.setup
+    draft["checks"] = args.check
+    if (saved / "note.md").exists():
+        draft["judge_notes"] = (saved / "note.md").read_text()
+    task = re.sub(r"^## \d{4}-\d\d-\d\dT\S+\n\n", "", (saved / "messages.md").read_text(), flags=re.M)
+    out = ROOT / "private-cases" / name
+    out.mkdir(parents=True)
+    (out / "case.json").write_text(json.dumps(draft, indent=2, ensure_ascii=False) + "\n")
+    (out / "task.md").write_text(f"{task.strip()}\n\n{HEADLESS}\n")
+    print(out / "case.json", out / "task.md", sep="\n")
+
+
 def list_active(args):
     for path in sorted(KARMA.glob("*/karma.json")):
         karma = json.loads(path.read_text())
@@ -194,7 +245,7 @@ if __name__ == "__main__":
     folder = lambda text: Path(text).resolve()
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
-    p = commands.add_parser("sessions", help="list a folder's sessions")
+    p = commands.add_parser("sessions", help="list the sessions that worked in a folder")
     p.add_argument("folder", type=folder)
     p.set_defaults(run=sessions)
     p = commands.add_parser("save", help="record finished sessions")
@@ -208,6 +259,11 @@ if __name__ == "__main__":
     p.add_argument("session", nargs="*", help="leave out if you only edited by hand")
     p.add_argument("--note", help="what was corrected, and why")
     p.set_defaults(run=close)
+    p = commands.add_parser("case", help="draft a private Samsara case from a saved record")
+    p.add_argument("karma_id")
+    p.add_argument("--setup", help="command that prepares a fresh clone")
+    p.add_argument("--check", action="append", default=[], help="command that must pass; repeat for more")
+    p.set_defaults(run=case)
     p = commands.add_parser("list-active", help="list what is saved but not closed")
     p.set_defaults(run=list_active)
     args = parser.parse_args()
