@@ -35,7 +35,7 @@ Depending on what you test:
 | Dependency | Used for |
 |---|---|
 | Node.js and pnpm | Installing and checking the sample app in the first case |
-| Shinobu 3.0 | The `shinobu` arm only. Expected at `shinobu-3.0`, beside this repo |
+| Phos | The `phos` arm only. Expected at `phos`, beside this repo |
 
 ## Setup
 

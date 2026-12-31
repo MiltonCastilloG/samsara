@@ -8,7 +8,7 @@ Related: [`KARMA_DESIGN.md`](KARMA_DESIGN.md) · [`SAMSARA_IMPLEMENTATION.md`](S
 
 ## Purpose
 
-**Samsara** is a standalone, minimalistic evaluation runner split out of Shinobu. Its primary job is fast **iteration and regression checks** for a solo developer: *"I changed a skill or prompt — did it help, hurt, or make no difference?"* Samsara shows the data; the decision stays with you, because most changes are trade-offs.
+**Samsara** is a standalone, minimalistic evaluation runner. Its primary job is fast **iteration and regression checks** for a solo developer: *"I changed a skill or prompt — did it help, hurt, or make no difference?"* Samsara shows the data; the decision stays with you, because most changes are trade-offs.
 
 ---
 

@@ -62,8 +62,8 @@ Created beside this repo on demand:
 
 ```json
 {
-  "setup": "mkdir -p .claude && cp -r \"$WORKSPACE/shinobu-3.0/skills\" .claude/",
-  "run_cmd": "claude -p \"Use shinobu to do the task below. Stop at review: pass with changes uncommitted.\n\n$PROMPT\" --model claude-sonnet-5-5 --effort medium --setting-sources project --strict-mcp-config --dangerously-skip-permissions --output-format stream-json --verbose --forward-subagent-text"
+  "setup": "mkdir -p .claude && cp -r \"$WORKSPACE/phos/skills\" .claude/",
+  "run_cmd": "CLAUDE_CODE_SUBAGENT_MODEL=claude-sonnet-5-5 CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 claude -p \"Use phos to do the task below. Stop at review: pass with changes uncommitted.\n\n$PROMPT\" --model claude-opus-5-6 --effort medium --setting-sources project --strict-mcp-config --dangerously-skip-permissions --output-format stream-json --verbose --forward-subagent-text"
 }
 ```
 
