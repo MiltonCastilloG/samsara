@@ -4,7 +4,7 @@ A small command-line tool for testing agentic workflows. It answers: *"I changed
 
 It runs a coding agent on a fixed task, runs the repo's checks, has an LLM judge review the result, and writes one short report. You make the decision.
 
-> **Status:** v1, kept small on purpose. See [design](docs/SAMSARA_DESIGN.md), [implementation](docs/SAMSARA_IMPLEMENTATION.md), and [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md).
+> **Status:** v1, kept small on purpose. See [design](docs/SAMSARA_DESIGN.md), [implementation](docs/SAMSARA_IMPLEMENTATION.md), and [possible upgrades](docs/SAMSARA_POSSIBLE_UPGRADES.md). Before you trust a result, read [how to test a workflow without fooling yourself](docs/TESTING_A_WORKFLOW.md).
 
 ## How the pieces fit
 
