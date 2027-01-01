@@ -1,8 +1,8 @@
 [
   {"id": "TR10 B", "human": {"fit": 4.75, "clarity": 5, "tests": 4.25}},
-  {"id": "TR11C2 B", "human": {"correctness": 1.5, "fit": 4, "clarity": 4, "tests": 2.75}},
+  {"id": "TR11C2 B", "human": {"correctness": 1, "fit": 4, "clarity": 4, "tests": 2.75}},
   {"id": "C3T1 B", "human": {"fit": 4.75, "clarity": 5, "tests": 3}},
-  {"id": "TR11C3 B", "human": {"correctness": 1.5, "fit": 4.75, "clarity": 5, "tests": 3}},
+  {"id": "TR11C3 B", "human": {"fit": 4.75, "clarity": 5, "tests": 3}},
   {"id": "C2T3 B", "human": {"fit": 4, "clarity": 3.8, "tests": 3.5}},
   {"id": "C2T4 B", "human": {"fit": 4.5, "clarity": 4.5, "tests": 4.4}},
   {"id": "C3T3 B", "human": {"fit": 4.5, "clarity": 4.5, "tests": 4.4}},
