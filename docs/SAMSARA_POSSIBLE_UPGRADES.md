@@ -8,6 +8,9 @@ Intentionally left out of v1 to keep Samsara small.
 - Failed-run records: write a `status: failed` `run.json`/`report.md` and clean up the clone when setup or the agent fails.
 - Richer stream metrics: API time, turns, thinking tokens, per-agent and per-tool breakdowns, skills used, repeat reads, and tool output size.
 - Richer `report.md`: multi-column table of recent runs for the same case, per-file diff stats, and links to `diff.patch`, `trace.md`, and `checks.txt`.
+- A judge for red: do the tests fail for the right reason and cover the plan?
+- A judge for refactor that compares the code before and after, and one for review that counts known bugs found.
+- Average table over several cases for two arms run from the same freezes, with each case's difference.
 - Repeat runs (`--repeat N`): run an arm multiple times and report mean and range.
 - Run caps: `--max-budget-usd` or wall-clock timeout to stop runaway runs.
 - Real sandbox: run agents in a container or separate user isolated from this repo and host files.

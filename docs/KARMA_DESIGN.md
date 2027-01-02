@@ -6,7 +6,7 @@ Related: [`SAMSARA_DESIGN.md`](SAMSARA_DESIGN.md)
 
 ## Purpose
 
-Karma is the part of Samsara that records real sessions. Its input is a Claude Code session and its diff, on a worktree or a plain branch. It answers: *"What did this session leave behind, what did it cost, and what did I change afterwards?"* It shows data and never names a winner.
+Karma is the part of Samsara that records real sessions. Its input is a Claude Code or Antigravity session (`--agent claude|agy`) and its diff, on a worktree or a plain branch. It answers: *"What did this session leave behind, what did it cost, and what did I change afterwards?"* It shows data and never names a winner.
 
 It knows nothing about the workflow or skill that was used.
 
@@ -17,7 +17,7 @@ It knows nothing about the workflow or skill that was used.
 3. Correct what you want, in the same session (unarchive it) or a new one, then archive that.
 4. `/karma close`: records what changed since `save`, and asks you what you corrected and why.
 
-Archive first because Claude Code writes a session's totals only when the session ends. If they are missing, Karma says so and stops.
+Archive first for Claude Code because it writes a session's totals only when the session ends. If they are missing, Karma says so and stops. Antigravity writes token counts per turn, so it only needs to be idle.
 
 ## Karma ID
 
@@ -29,9 +29,9 @@ The CLI does all the work:
 
 | Command | Does |
 |---|---|
-| `python3 src/karma.py sessions <folder>` | Lists the sessions that worked in the folder: session ID, last activity, how many of their tool calls were there, title |
-| `python3 src/karma.py save <karma-id> <folder> <session-id>...` | Records the session |
-| `python3 src/karma.py close <karma-id> [<session-id>...] [--note <text>]` | Records what changed since `save`. No session is needed if you only edited by hand |
+| `python3 src/karma.py sessions <folder> [--agent claude\|agy]` | Lists the sessions that worked in the folder: session ID, last activity, how many of their tool calls were there, title |
+| `python3 src/karma.py save <karma-id> <folder> <session-id>... [--agent claude\|agy]` | Records the session |
+| `python3 src/karma.py close <karma-id> [<session-id>...] [--agent claude\|agy] [--note <text>]` | Records what changed since `save`. No session is needed if you only edited by hand |
 | `python3 src/karma.py case <karma-id> [--setup <command>] [--check <command>]...` | Drafts a private Samsara case from the record |
 | `python3 src/karma.py list-active` | Lists what is saved but not closed: karma ID, folder, save date |
 
@@ -93,7 +93,7 @@ The totals keep growing when a session is resumed, so for a session already in `
 - Never feed a result back into the measured session.
 - Transcripts can hold secrets and private data, so the copies stay on this computer.
 - Sessions run with permissions bypassed. Karma doesn't record approvals.
-- Claude Code only. Antigravity is not supported.
+- Supports Claude Code (`--agent claude`, default) and Antigravity (`--agent agy`). Antigravity sessions omit `cost_usd`, `cache_write_tokens`, and `working_seconds` because Antigravity does not record them.
 
 ## Non-goals
 

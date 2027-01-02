@@ -1,0 +1,13 @@
+{
+  "agent": "agy",
+  "skills": "$WORKSPACE/phos/skills",
+  "model": "gemini-4-neon-medium",
+  "effort": "medium",
+  "steps": [
+    {"name": "plan", "judge": "plan", "prompt": "Use phos to do the task below. Stop at review: pass with changes uncommitted.\n\n$TASK"},
+    {"name": "red", "judge": "red", "prompt": "Use phos to do the task below. Stop at review: pass with changes uncommitted. We already settled the plan, which follows the task: don't plan again, start with red.\n\n$TASK\n\n# Settled plan\n\n$PLAN"},
+    {"name": "green", "starts": "phos-green"},
+    {"name": "refactor", "starts": "phos-refactor"},
+    {"name": "review", "starts": "phos-review"}
+  ]
+}

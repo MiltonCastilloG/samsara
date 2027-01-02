@@ -1,13 +1,13 @@
 ---
 name: karma
-description: Record a finished Claude Code session with Karma, close a record after corrections, turn a record into a Samsara case, or list open ones.
+description: Record a finished Claude Code or Antigravity session with Karma, close a record after corrections, turn a record into a Samsara case, or list open ones.
 argument-hint: save <worktree> | close <karma-id> | case <karma-id> | list-active
 disable-model-invocation: true
 ---
 
 The user typed: $ARGUMENTS
 
-Run `python3 src/karma.py` from this repo's root for everything. It does the work; never commit, edit or measure anything yourself, except `task.md` in **case**. If it stops with an error, show the message and what to do about it.
+Run `python3 src/karma.py` from this repo's root for everything. It does the work; never commit, edit or measure anything yourself, except `task.md` in **case**. If it stops with an error, show the message and what to do about it. Pass `--agent agy` when recording Antigravity sessions (they don't need to be archived first, just idle); omit it (or pass `--agent claude`) for Claude Code sessions.
 
 **save**
 1. Find the full path of the worktree or repo the user named. It is usually under the folder that holds this repo, or in `lagann/worktrees/`. Ask if more than one fits.
