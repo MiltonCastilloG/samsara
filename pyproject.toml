@@ -1,0 +1,17 @@
+[project]
+name = "samsara"
+version = "0.1.0"
+description = "Small CLI for testing agentic coding workflows"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["ruff"]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["F", "B"]

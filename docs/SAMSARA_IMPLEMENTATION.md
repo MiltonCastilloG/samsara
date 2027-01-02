@@ -13,14 +13,13 @@ samsara/
 ├── README.md                    # Overview, prerequisites, usage
 ├── golden.json                  # Human scores for judge calibration
 ├── src/
-│   ├── samsara.py               # Main CLI: run, freeze, rejudge, list
-│   ├── karma.py                 # Real-session recorder
-│   ├── golden.py                # Tests the code judge against golden.json
-│   ├── judge-code.md            # Code judge rubric
-│   ├── judge-questions.md       # Rubric for the questions before a plan
-│   ├── judge-plan.md            # Rubric for a plan
-│   ├── judge-red.md             # Rubric for red-phase failing tests
-│   └── freeze_hook.py           # Hook (Claude Code / Antigravity): freezes a step or stops the run
+│   ├── samsara.py               # Thin CLI: run, freeze, rejudge, list
+│   ├── karma.py                 # Thin CLI: sessions, save, close, case, list-active
+│   ├── golden.py                # Thin CLI: tests the code judge against golden.json
+│   ├── common/                  # Shared paths, git/shell helpers, and stream parsers
+│   ├── judges/                  # LLM judges (ask, code, plan, red) and their rubrics (.md)
+│   ├── harness/                 # Samsara runner: arms, checks, freezes (+ freeze_hook), reports, workflow
+│   └── recorder/                # Karma recorder: claude, agy, commands
 ├── docs/                        # Design, this doc, possible upgrades, Karma design
 ├── cases/                       # Public cases (one folder per case)
 ├── private-cases/               # Git-ignored private cases (same layout)
