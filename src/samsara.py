@@ -2,6 +2,7 @@
 import argparse, hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile, time, uuid
 from pathlib import Path
 from string import Template
+from urllib.parse import unquote, urlparse
 
 SRC = Path(__file__).resolve().parent
 ROOT = SRC.parent
@@ -10,6 +11,7 @@ CLONES = ROOT.parent / "samsara-clones"
 FREEZES = ROOT.parent / "samsara-freezes"  # one per case
 
 AGENTS = ("claude", "agy")
+AGY_HOOKS = ".agents/hooks.json"
 
 # Scores from different judges or rubrics can't be compared, so every run records both.
 JUDGES = {  # the first is the default
@@ -200,6 +202,24 @@ def read_agy_stream(events, path):
         "tool_errors": errors,
     }
     return metrics, "\n".join(trace)
+
+
+def agy_log_numbers(entries):
+    """Count tokens and tool calls in the log of one or more Antigravity conversations."""
+    replies = [entry for entry in entries if entry.get("type") == "PLANNER_RESPONSE"]
+    return {
+        **{name: sum(reply.get(name) or 0 for reply in replies) for name in ("input_tokens", "cache_read_tokens", "output_tokens")},
+        "tool_calls": sum(isinstance(call, dict) for reply in replies for call in reply.get("tool_calls") or []),
+        "tool_errors": sum(bool(entry.get("type") == "GENERIC" and entry.get("error")) for entry in entries),
+    }
+
+
+def agy_subagent_numbers(streams):
+    """Count what the subagents used: an Antigravity stream covers only the main conversation."""
+    updates = [event.get("step_update") or {} for path in streams for event in read_events(path)]
+    logs = [Path(unquote(urlparse(sub["log_uri"]).path)) for update in updates if update.get("state") == "DONE"
+            for sub in (update.get("subagent_info") or {}).get("subagents") or [] if sub.get("log_uri")]
+    return agy_log_numbers([entry for log in logs for entry in read_events(log)])
 
 
 def agy_usage_before(streams, before_idx):
@@ -519,7 +539,10 @@ def hook_settings(out, clone, steps, last, freeze):
 
 
 def install_agy_hooks(out, clone, steps, last, freeze, session=None):
-    """Write the hook's config and add Samsara's hook entry to `.agents/hooks.json` without overwriting existing hooks."""
+    """Write the hook's config and `.agents/hooks.json`, hidden from git."""
+    hooks_file = clone / AGY_HOOKS
+    if hooks_file.exists():
+        sys.exit(f"Steps need {AGY_HOOKS} on Antigravity, but this repo or arm already has one (clone in {clone})")
     stop_at = last + 1 if last + 1 < len(steps) else None
     config = out / "hook.json"
     config.write_text(json.dumps({
@@ -534,32 +557,10 @@ def install_agy_hooks(out, clone, steps, last, freeze, session=None):
     }
     if stop_at is not None and "starts" not in steps[stop_at]:
         hooks["PostToolUse"] = [{"matcher": "*", "hooks": hook}]
-    hooks_file = clone / ".agents/hooks.json"
     hooks_file.parent.mkdir(parents=True, exist_ok=True)
-    data = json.loads(hooks_file.read_text()) if hooks_file.exists() else {}
-    data["samsara-freeze"] = hooks
-    hooks_file.write_text(json.dumps(data, indent=2))
-    # Hide from git if untracked so it never triggers PostToolUse or appears in diff.patch.
-    if not git(clone, "ls-files", ".agents/hooks.json").strip():
-        exclude = clone / ".git/info/exclude"
-        lines = exclude.read_text().splitlines() if exclude.exists() else []
-        if "/.agents/hooks.json" not in lines:
-            exclude.write_text("\n".join([*lines, "/.agents/hooks.json"]) + "\n")
-
-
-def remove_agy_hooks(clone):
-    """Remove Samsara's hook entry from `.agents/hooks.json` (and delete the file if nothing else was in it)."""
-    hooks_file = clone / ".agents/hooks.json"
-    if not hooks_file.exists():
-        return
-    data = json.loads(hooks_file.read_text())
-    if "samsara-freeze" not in data:
-        return
-    del data["samsara-freeze"]
-    if data:
-        hooks_file.write_text(json.dumps(data, indent=2))
-    else:
-        hooks_file.unlink()
+    hooks_file.write_text(json.dumps({"samsara-freeze": hooks}, indent=2))
+    with (clone / ".git/info/exclude").open("a") as hidden:
+        hidden.write(f"/{AGY_HOOKS}\n")
 
 
 def read_signals(out):
@@ -654,7 +655,8 @@ def restore(folder, frozen, position, arm, agent, env):
     print("Restoring", clone)
     clone.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["cp", "-a", "--reflink=auto", step / "files", clone], check=True)
-    remove_agy_hooks(clone)
+    if agent == "agy":
+        (clone / AGY_HOOKS).unlink()  # of the full run
     install_arm(clone, arm, agent, env)
     signal = json.loads((step / "session.json").read_text())
     if agent == "agy":
@@ -708,7 +710,9 @@ def run(case_name, arm_name, judge_model, agent=None, model=None, first=None, la
             sys.exit(f"Arm {arm_name} defines run_cmd and cannot take --agent or --model.")
         agent = "agy" if arm["run_cmd"].lstrip().startswith("agy ") else "claude"
     else:
-        agent, model = agent or arm.get("agent", "claude"), model or arm.get("model")
+        own_agent = arm.get("agent", "claude")
+        agent = agent or own_agent
+        model = model or (arm.get("model") if agent == own_agent else None)
     steps, version = arm.get("steps", []), case_version(case, task)
     if (first or last) and not steps:
         sys.exit(f"Arm {arm_name} has no steps")
@@ -765,13 +769,15 @@ def run(case_name, arm_name, judge_model, agent=None, model=None, first=None, la
         if any(signal["signal"] == "stop" for signal in read_signals(out)):
             break
     if steps and agent == "agy":
-        remove_agy_hooks(clone)
+        (clone / AGY_HOOKS).unlink(missing_ok=True)  # the project's checks may read every file
     (out / "trace.md").write_text("\n\n".join(traces))
     # After a resume, cost and tokens already include the earlier messages. The rest is counted from each stream.
     metrics = {**turns[-1], **{name: sum(turn[name] for turn in turns) for name in ("subagents", "tool_calls", "tool_errors")}}
     for key, value in frozen_usage.items():
         if key in metrics:
             metrics[key] = max(0, metrics[key] - value)
+    if agent == "agy":
+        metrics.update({name: metrics[name] + value for name, value in agy_subagent_numbers(streams).items()})
 
     signals = read_signals(out)
     started = [signal["step"] for signal in signals if signal["signal"] == "start"]
@@ -788,6 +794,10 @@ def run(case_name, arm_name, judge_model, agent=None, model=None, first=None, la
             about["stopped"] = f"no: {steps[end + 1]['name']} never started"
         if stopped and "starts" in steps[end + 1]:  # the refused call isn't the agent's work or its mistake
             metrics.update({name: metrics[name] - 1 for name in ("subagents", "tool_calls", "tool_errors")})
+    missing = [step["name"] for position, step in enumerate(steps[begin:end + 1], begin)
+               if "starts" in step and position not in started]
+    if missing:
+        about["incomplete"] = f"{', '.join(missing)} never started"
     plan = ""
     if steps and begin == 0:
         # Up to the first step or the stop: a stopped agent may add a closing message.
@@ -1012,7 +1022,7 @@ def rejudge(run_ref, judge_model):
 # What `list <case>` shows for each kind of run: column title and key in run.json.
 COLUMNS = {
     "code": [("steps", "steps"), ("checks", "checks"), ("corr", "correctness"), ("tests", "tests"), ("fit", "fit"), ("clar", "clarity"),
-             ("judge", "judge")],
+             ("judge", "judge"), ("incomplete", "incomplete")],
     "plan": [("gaps", "gaps_asked"), ("unneeded", "unnecessary_questions"), ("shown", "plan_shown"),
              ("answers", "answers_followed"), ("failures", "failures_covered"), ("misses", "plan_misses"),
              ("words", "plan_words"), ("judge", "judge")],

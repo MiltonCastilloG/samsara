@@ -143,9 +143,12 @@ def work(step):
         "hookEventName": "PreToolUse", "conversationId": f"sub-{uuid.uuid4().hex[:8]}", "stepIdx": 1,
         "toolCall": {"id": "sub_call", "name": "invoke_subagent", "args": {"Role": "nested", "Prompt": "flow-review"}},
     }, tool="invoke_subagent")
+    log = agy_home / "brain" / f"{cid}-{idx}" / "transcript.jsonl"  # a subagent's tokens are only in its own log
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(json.dumps({"type": "PLANNER_RESPONSE", "input_tokens": 7, "output_tokens": 3, "tool_calls": [{}, {}]}) + "\n")
     emit({"event": "step_update", "step_update": {
         "conversation_id": cid, "step_index": idx, "state": "DONE", "step_type": "subagent",
-        "tool_name": "invoke_subagent", "subagent_info": {"subagents": [{"role": called["Role"]}]},
+        "tool_name": "invoke_subagent", "subagent_info": {"subagents": [{"role": called["Role"], "log_uri": log.as_uri()}]},
         "usage": usage(10),
     }})
     Path(f"{step}.txt").write_text(Path(".agents/skills/flow.md").read_text())
@@ -166,6 +169,8 @@ else:
         todo = steps
 
 for step in todo:
+    if step == os.environ.get("FAKE_QUITS_BEFORE"):
+        break
     if not work(step):
         last = ""
         break

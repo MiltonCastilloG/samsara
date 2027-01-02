@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from samsara import AGENTS, ROOT, RUNS, git, token_counts
+from samsara import AGENTS, ROOT, RUNS, agy_log_numbers, git, token_counts
 
 KARMA = RUNS / "karma"
 PROJECTS = Path.home() / ".claude" / "projects"
@@ -202,24 +202,7 @@ def agy_numbers(cid, entries, summaries):
         sub_path = AGY_BRAIN / sub_id / ".system_generated" / "logs" / "transcript_full.jsonl"
         if sub_path.exists():
             all_entries.extend(read(sub_path))
-    input_tokens = cache_read_tokens = output_tokens = calls = errors = 0
-    for entry in all_entries:
-        kind = entry.get("type")
-        if kind == "PLANNER_RESPONSE":
-            input_tokens += entry.get("input_tokens") or 0
-            cache_read_tokens += entry.get("cache_read_tokens") or 0
-            output_tokens += entry.get("output_tokens") or 0
-            calls += sum(1 for c in (entry.get("tool_calls") or []) if isinstance(c, dict))
-        elif kind == "GENERIC" and entry.get("error"):
-            errors += 1
-    return {
-        "input_tokens": input_tokens,
-        "cache_read_tokens": cache_read_tokens,
-        "output_tokens": output_tokens,
-        "subagents": len(sub_ids),
-        "tool_calls": calls,
-        "tool_errors": errors,
-    }
+    return {**agy_log_numbers(all_entries), "subagents": len(sub_ids)}
 
 
 def add_up(sessions, saved):

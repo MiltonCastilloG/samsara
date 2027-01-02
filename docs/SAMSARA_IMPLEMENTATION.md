@@ -114,7 +114,7 @@ An arm can leave the command to Samsara, which then works with both agents:
 }
 ```
 
-Every key is optional. `skills` is copied to `.claude/skills`, or to `.agents/skills` for Antigravity. `agent` (optional, default `claude`) sets the arm's default agent; `--agent claude|agy` and `--model` override `agent` and `model`. Without a model, the agent uses its own default.
+Every key is optional. `skills` is copied to `.claude/skills`, or to `.agents/skills` for Antigravity. `agent` (optional, default `claude`) sets the arm's default agent; `--agent claude|agy` and `--model` override `agent` and `model`. With another agent than the arm's own, the arm's `model` is ignored. Without a model, the agent uses its own default.
 
 Or it can give the whole command, for example to set environment variables. Then `--agent` and `--model` don't apply:
 
@@ -127,7 +127,7 @@ Or it can give the whole command, for example to set environment variables. Then
 
 `setup` is optional, in either kind of arm. The files that `setup` and `skills` add are hidden from git in the clone, so they never show up in a diff; it shouldn't change files the repo already has. Samsara sets `$PROMPT` to `task.md`, `$WORKSPACE` to the parent folder, and `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`.
 
-An arm with steps moves the opening words into its first step, in place of `prompt_prefix`. Steps work with both Claude Code (via `--settings`) and Antigravity (via `.agents/hooks.json`, hidden from git and cleaned up after the run):
+An arm with steps moves the opening words into its first step, in place of `prompt_prefix`. Steps work with both Claude Code (via `--settings`) and Antigravity (via `.agents/hooks.json`, hidden from git; a repo that already has this file is refused):
 
 ```json
 {
@@ -174,11 +174,13 @@ An arm with steps moves the opening words into its first step, in place of `prom
 }
 ```
 
-`model` is there only if Samsara chose it or Antigravity reported it. Antigravity runs have no `cost_usd` or `cache_write_tokens`.
+`model` is there only if Samsara chose it or Antigravity reported it. Antigravity runs have no `cost_usd` or `cache_write_tokens`, and their `thinking_tokens` leave out subagents.
 
 `input_tokens` counts only input that was neither read from nor written to the cache. Total input is the first three token counts together.
 
 A run of some steps adds `steps` (such as `green` or `refactor to review`) and `freeze`, the run it started from. If the agent never reached the step where it should stop, `stopped` says so.
+
+`incomplete` names the steps that should have run but never started. Leave such a run out of an average of scores.
 
 A run judged on its plan has `"mode": "plan"` and no `checks` or code scores. It adds:
 

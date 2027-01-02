@@ -416,9 +416,11 @@ exec "{sys.executable}" "{Path(__file__).resolve().parent / 'fake_claude.py'}" "
         program.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).resolve().parent / "fake_agy.py"}" "$@"\n')
         program.chmod(0o755)
         with mock.patch.dict("os.environ", {"PATH": f"{self.tmp / 'bin'}:{samsara.os.environ['PATH']}"}):
+            (self.case / "case.json").write_text(json.dumps({**self.settings, "checks": ["test -e green.txt -a ! -e .agents/hooks.json"]}))
             full, numbers = self.run_flow("full", "agy-flow")
             self.assertEqual((numbers["agent"], numbers["checks"], numbers["subagents"]), ("agy", "1/1", 3))
             self.assertNotIn("cost_usd", numbers)
+            self.assertNotIn("incomplete", numbers)
             self.assertIn("THE PLAN", (full / "plan.md").read_text())
             self.assertNotIn(".agents", (full / "diff.patch").read_text())
             samsara.accept_freeze("demo/agy-flow--full")
@@ -433,9 +435,10 @@ exec "{sys.executable}" "{Path(__file__).resolve().parent / 'fake_claude.py'}" "
             self.assertIn("+new skill", diff)
             self.assertNotIn("refactor.txt", diff)
             self.assertNotIn(".agents", diff)
-            # Refused refactor call doesn't count, and pre-freeze tokens (plan+red = 20*10) are subtracted.
+            # Refused refactor call doesn't count, pre-freeze tokens (plan+red = 20*10) are subtracted,
+            # and only this run's subagent is added (7 tokens, 2 tool calls).
             self.assertEqual((numbers["steps"], numbers["freeze"], numbers["subagents"]), ("green", "agy-flow--full", 1))
-            self.assertEqual(numbers["input_tokens"], 100)
+            self.assertEqual((numbers["input_tokens"], numbers["tool_calls"]), (107, 3))
 
             out, numbers = self.run_flow("end", "agy-flow", first="3")
             self.assertEqual(numbers["steps"], "refactor to review")
@@ -450,6 +453,29 @@ exec "{sys.executable}" "{Path(__file__).resolve().parent / 'fake_claude.py'}" "
                 self.run_flow("wrong", "flow", first="green", last="green")
             out, numbers = self.run_flow("claude-red", "flow", first="red", last="red")
             self.assertEqual((numbers["agent"], numbers["mode"]), ("claude", "none"))
+
+            # An agent that ends its turn early leaves a run that says so.
+            with mock.patch.dict("os.environ", {"FAKE_QUITS_BEFORE": "refactor"}):
+                out, numbers = self.run_flow("early", "agy-flow")
+            self.assertEqual(numbers["incomplete"], "refactor, review never started")
+
+            # The arm's model belongs to its own agent.
+            (arms / "gemini.json").write_text(json.dumps({"agent": "agy", "model": "gemini-x"}))
+            for agent, expected in (("agy", "gemini-x"), ("claude", None)):
+                with mock.patch.object(samsara, "run_agent", side_effect=SystemExit) as called, self.assertRaises(SystemExit):
+                    self.run_flow(f"model-{agent}", "gemini", agent=agent)
+                self.assertEqual(called.call_args.args[2], expected)
+
+            # A repo's own hooks file would end up in the diff, so steps refuse it.
+            source = Path(self.settings["repo"])
+            (source / ".agents").mkdir()
+            (source / ".agents/hooks.json").write_text("{}")
+            samsara.git(source, "add", "-A")
+            samsara.git(source, "commit", "-q", "-m", "hooks")
+            head = samsara.git(source, "rev-parse", "HEAD").strip()
+            (self.case / "case.json").write_text(json.dumps({**self.settings, "base_commit": head}))
+            with self.assertRaisesRegex(SystemExit, "hooks.json"):
+                self.run_flow("hooks", "agy-flow")
 
             # Plan with questions and PostToolUse stop on agy.
             (self.case / "case.json").write_text(json.dumps({**self.settings, "gaps": ["SECRET color", "SECRET size"]}))
